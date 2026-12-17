@@ -428,7 +428,8 @@ install_unity_cli() {
     export PATH="$HOME/.local/bin:$PATH"
     command -v unity &>/dev/null || { error "unity no quedó en el PATH"; return 1; }
     success "Unity CLI $(unity --version 2>/dev/null) instalado"
-    log "Conectar agentes (Claude Code, Codex...):  unity setup all   ·   Diagnóstico:  unity doctor"
+    setup_unity_agents
+    log "Si instalas a mano otro agente después:  dotfiles agents   ·   Diagnóstico:  unity doctor"
 }
 
 install_all_auto() {

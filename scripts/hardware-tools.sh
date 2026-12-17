@@ -55,6 +55,7 @@ install_kicad() {
             ;;
     esac
 
+    link_kicad_cli
     success "KiCad instalado correctamente"
 }
 

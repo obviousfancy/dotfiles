@@ -137,6 +137,44 @@ latest_github_release() {
 }
 
 # Crea el comando "dotfiles" en ~/.local/bin (sin sudo)
+# kicad-cli en el PATH para agentes y scripts: con el KiCad de Flatpak no existe como
+# comando, así que se crea un envoltorio en ~/.local/bin (sin sudo). Si hay KiCad nativo no hace nada
+link_kicad_cli() {
+    local DEST="$HOME/.local/bin/kicad-cli"
+    command -v flatpak &>/dev/null && flatpak info org.kicad.KiCad &>/dev/null || return 0
+    # Un kicad-cli real (apt/PPA) tiene prioridad; el envoltorio propio se puede reescribir
+    if [ -e /usr/bin/kicad-cli ] || [ -e /usr/local/bin/kicad-cli ]; then return 0; fi
+    if [ -e "$DEST" ] && ! grep -q "flatpak run" "$DEST" 2>/dev/null; then return 0; fi
+    mkdir -p "$HOME/.local/bin"
+    cat > "$DEST" << 'WRAP'
+#!/usr/bin/env bash
+# Envoltorio: expone kicad-cli del Flatpak de KiCad en el PATH (dotfiles)
+exec flatpak run --filesystem=/tmp --command=kicad-cli org.kicad.KiCad "$@"
+WRAP
+    chmod 755 "$DEST"
+    success "kicad-cli disponible en $DEST (Flatpak de KiCad)"
+}
+
+# Conecta los agentes CLI instalados (Claude Code, Codex...) con Unity: plugin y skills
+setup_unity_agents() {
+    export PATH="$HOME/.local/bin:$PATH"
+    command -v unity &>/dev/null || { warn "Unity CLI no está instalado: 'dotfiles game' → opción 13"; return 1; }
+    log "Configurando agentes para Unity (unity setup all)..."
+    # stdout lista cientos de skills; los errores (p. ej. un agente que no está instalado) sí se ven
+    unity setup all --no-banner >/dev/null \
+        || { warn "Algún agente no se configuró (lo normal si no lo tienes instalado); reintenta con 'dotfiles agents'"; return 1; }
+    success "Agentes configurados para Unity"
+}
+
+# Todo lo que deja las herramientas listas para agentes; sirve tras instalar a mano
+setup_agents() {
+    local FAIL=0
+    link_kicad_cli || FAIL=1
+    if command -v unity &>/dev/null; then setup_unity_agents || FAIL=1
+    else log "Unity CLI no instalado: se omite unity setup"; fi
+    return $FAIL
+}
+
 link_dotfiles() {
     local ROOT
     ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"

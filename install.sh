@@ -101,6 +101,8 @@ REVISAR Y ACTUALIZAR
 
 OTROS
     dotfiles list                  Nombres de herramientas válidos
+    dotfiles agents                Dejar listo para agentes CLI: kicad-cli (Flatpak) y unity setup all
+                                   (úsalo si instalaste KiCad o Unity CLI a mano)
     dotfiles link                  Crear el comando "dotfiles" en ~/.local/bin
     dotfiles help                  Esta ayuda
 
@@ -197,12 +199,13 @@ UNIT
 
 # Acepta "dotfiles update freecad" y "./install.sh --update freecad"
 case "${1:-}" in
-    check|update|link|timer|all|hw|dev|emb|sdk|game|help|list|self-update) set -- "--$1" "${@:2}" ;;
+    check|update|link|agents|timer|all|hw|dev|emb|sdk|game|help|list|self-update) set -- "--$1" "${@:2}" ;;
 esac
 
 case "${1:-}" in
     --help|-h) usage ;;
     --list) tools_list ;;
+    --agents) setup_agents ;;
     --link) link_dotfiles && success "Listo: ya puedes usar 'dotfiles check' y 'dotfiles update'" ;;
     --timer) timer_cmd "${2:-status}" ;;
     --check) bash "$SCRIPT_DIR/scripts/check-updates.sh" "${@:2}" ;;
