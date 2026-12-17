@@ -494,7 +494,7 @@ install_gitlfs() {
     use_upstream || { warn "Git LFS: https://git-lfs.com"; return 1; }
     install_opt_archive git-lfs/git-lfs 'git-lfs-linux-amd64-v[0-9.]+\.tar\.gz$' git-lfs git-lfs \
         "Git LFS" "" "git-lfs-" "$(latest_gitlfs)" || return 1
-    git lfs install >/dev/null && success "Git LFS $(git lfs version | cut -d' ' -f1 | cut -d/ -f2) activado para tu usuario"
+    git lfs install --skip-repo >/dev/null && success "Git LFS $(git lfs version | cut -d' ' -f1 | cut -d/ -f2) activado para tu usuario"
 }
 
 install_pixelorama() {
