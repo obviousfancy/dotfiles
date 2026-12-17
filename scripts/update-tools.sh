@@ -6,6 +6,7 @@
 SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SELF_DIR/preflight.sh"
 source "$SELF_DIR/versions.sh"
+source "$SELF_DIR/tools.sh"
 
 export DOTFILES_CACHE_TTL=0     # actualizar nunca usa la caché
 LOG_DIR="$(cd "$SELF_DIR/.." && pwd)/logs"
@@ -158,7 +159,7 @@ update_arduino() {
 
 # -----------------------------------------------------------------------------
 # Una versión nueva de ESP-IDF puede romper proyectos: se pregunta antes
-update_espidf() {
+update_esp_idf() {
     ls -d "$HOME"/esp/esp-idf-v* &>/dev/null || return 0
     [ "$ESP_IDF_VERSION" = "latest" ] || return 0
     section "ESP-IDF"
@@ -178,7 +179,7 @@ update_espidf() {
 }
 
 # -----------------------------------------------------------------------------
-update_picosdk() {
+update_pico_sdk() {
     ls -d "$HOME"/pico/pico-sdk-* &>/dev/null || return 0
     [ "$PICO_SDK_VERSION" = "latest" ] || return 0
     section "Pico SDK"
@@ -197,7 +198,7 @@ update_picosdk() {
     fi
 }
 
-update_vscode_extensions() {
+update_vscode() {
     command -v code &>/dev/null || return 0
     section "Extensiones de VS Code"
     code --update-extensions || FAILED+=("extensiones de VS Code")
@@ -259,39 +260,22 @@ update_unityhub() {
     sudo apt update && sudo apt install --only-upgrade -y unityhub || FAILED+=("Unity Hub")
 }
 
-# Nombres válidos para "dotfiles update <nombre>"
-TARGETS="system node platformio latex vscode arduino-boards arm-gcc picotool stlink bat arduino freecad solidcraft unityhub openocd-pico esp-idf pico-sdk"
-UPSTREAM_TARGETS=" arm-gcc picotool stlink bat arduino freecad openocd-pico "
+update_kicad() { update_system; }      # KiCad se actualiza con los paquetes del sistema
+
+# Nombres válidos para "dotfiles update <nombre>" (los de TOOLS_UPDATE, más kicad)
+TARGETS="$TOOLS_UPDATE"
 
 run_target() {
-    if [[ "$UPSTREAM_TARGETS" == *" $1 "* ]] && ! use_upstream; then
+    if ! tool_in "$TOOLS_UPDATE kicad" "$1"; then
+        error "Herramienta desconocida: $1"
+        echo "  Disponibles: $TARGETS kicad" >&2
+        return 1
+    fi
+    if tool_in "$TOOLS_UPSTREAM" "$1" && ! use_upstream; then
         warn "$1: solo se gestiona aquí en PC de 64 bits con apt"
         return 0
     fi
-    case "$1" in
-        system|kicad)    update_system ;;
-        node)            update_node ;;
-        platformio)      update_platformio ;;
-        latex)           update_latex ;;
-        vscode)          update_vscode_extensions ;;
-        arduino-boards)  update_arduino_boards ;;
-        arm-gcc)         update_arm_gcc ;;
-        picotool)        update_picotool ;;
-        stlink)          update_stlink ;;
-        bat)             update_bat ;;
-        arduino)         update_arduino ;;
-        freecad)         update_freecad ;;
-        solidcraft)      update_solidcraft ;;
-        unityhub)        update_unityhub ;;
-        openocd-pico)    update_openocd_pico ;;
-        esp-idf)         update_espidf ;;
-        pico-sdk)        update_picosdk ;;
-        *)
-            error "Herramienta desconocida: $1"
-            echo "  Disponibles: $TARGETS" >&2
-            return 1
-            ;;
-    esac
+    "$(tool_fn update "$1")"
 }
 
 # Submenú: elegir una herramienta, ver su versión y decidir si se actualiza
@@ -347,26 +331,8 @@ main() {
         return
     fi
 
-    update_system
-    update_node
-    update_platformio
-    update_latex
-    if use_upstream; then
-        update_tarball "$BIN_DIR/arm-none-eabi-gcc" xpack-dev-tools/arm-none-eabi-gcc-xpack \
-            'linux-x64\.tar\.gz$' embedded-tools.sh install_arm_gcc_upstream
-        update_tarball "$BIN_DIR/picotool" raspberrypi/pico-sdk-tools \
-            'picotool-[0-9.]+-x86_64-lin\.tar\.gz$' sdk-tools.sh install_picotool_upstream
-        update_deb stlink stlink-org/stlink embedded-tools.sh install_stlink_upstream
-        update_deb bat sharkdp/bat embedded-tools.sh install_bat
-        update_arduino
-        update_freecad
-        update_openocd_pico
-    fi
-    update_unityhub
-    update_espidf
-    update_picosdk
-    update_vscode_extensions
-    update_arduino_boards
+    local T
+    for T in $TOOLS_UPDATE; do run_target "$T"; done
 
     section "Resumen"
     if [ ${#FAILED[@]} -eq 0 ]; then

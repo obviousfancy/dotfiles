@@ -7,6 +7,7 @@
 SELF_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 source "$SELF_DIR/preflight.sh"
 source "$SELF_DIR/versions.sh"
+source "$SELF_DIR/tools.sh"
 
 UPDATES=0
 NAMES=()            # herramientas con novedades, para la notificación
@@ -116,7 +117,7 @@ check_openocd_pico() {
 }
 
 # El propio repo de dotfiles: ¿hay commits nuevos en el remoto?
-check_self() {
+check_dotfiles() {
     local DIR N
     DIR="$(cd "$SELF_DIR/.." && pwd)"
     git -C "$DIR" rev-parse --git-dir &>/dev/null || return 0
@@ -132,6 +133,7 @@ check_self() {
 }
 
 check_system() {
+    [ "$PKG_MANAGER" = "apt" ] || return 0
     local N
     N=$(apt list --upgradable 2>/dev/null | grep -c upgradable)
     if [ "$N" -gt 0 ]; then
@@ -151,6 +153,13 @@ check_system() {
     fi
 }
 
+check_arm_gcc()  { check_tarball "$BIN_DIR/arm-none-eabi-gcc" xpack-dev-tools/arm-none-eabi-gcc-xpack 'linux-x64\.tar\.gz$'; }
+check_picotool() { check_tarball "$BIN_DIR/picotool" raspberrypi/pico-sdk-tools 'picotool-[0-9.]+-x86_64-lin\.tar\.gz$'; }
+check_stlink()   { check_deb stlink stlink-org/stlink; }
+check_bat()      { check_deb bat sharkdp/bat; }
+check_esp_idf()  { check_sdk "ESP-IDF" "$HOME/esp/esp-idf-v*" espressif/esp-idf; }
+check_pico_sdk() { check_sdk "Pico SDK" "$HOME/pico/pico-sdk-*" raspberrypi/pico-sdk; }
+
 # El repositorio apt de Unity es la única fuente: se compara contra su candidato
 check_unityhub() {
     local CUR APT
@@ -162,25 +171,14 @@ check_unityhub() {
     else ok "Unity Hub" "$CUR"; fi
 }
 
-# Nombres que acepta "dotfiles check <nombre>". Devuelve 2 si no se puede verificar
+# Nombres que acepta "dotfiles check <nombre>" (los de TOOLS_CHECK). Devuelve 2 si no existe
 run_check() {
-    case "$1" in
-        dotfiles|self) check_self ;;
-        system)        [ "$PKG_MANAGER" = "apt" ] && check_system ;;
-        kicad)         check_kicad ;;
-        freecad)       check_freecad ;;
-        solidcraft)    check_solidcraft ;;
-        unityhub)      check_unityhub ;;
-        arm-gcc)       check_tarball "$BIN_DIR/arm-none-eabi-gcc" xpack-dev-tools/arm-none-eabi-gcc-xpack 'linux-x64\.tar\.gz$' ;;
-        picotool)      check_tarball "$BIN_DIR/picotool" raspberrypi/pico-sdk-tools 'picotool-[0-9.]+-x86_64-lin\.tar\.gz$' ;;
-        stlink)        check_deb stlink stlink-org/stlink ;;
-        bat)           check_deb bat sharkdp/bat ;;
-        arduino)       check_arduino ;;
-        openocd-pico)  check_openocd_pico ;;
-        esp-idf)       check_sdk "ESP-IDF" "$HOME/esp/esp-idf-v*" espressif/esp-idf ;;
-        pico-sdk)      check_sdk "Pico SDK" "$HOME/pico/pico-sdk-*" raspberrypi/pico-sdk ;;
-        *)             return 2 ;;
-    esac
+    local NAME="$1"
+    [ "$NAME" = self ] && NAME=dotfiles
+    tool_in "$TOOLS_CHECK" "$NAME" || return 2
+    # Las descargas de /opt solo existen en PC de 64 bits con apt
+    tool_in "$TOOLS_UPSTREAM" "$NAME" && ! use_upstream && return 0
+    "$(tool_fn check "$NAME")"
     return 0
 }
 
@@ -205,11 +203,7 @@ main() {
         done
     else
         section "Versiones instaladas vs. últimas publicadas"
-        for T in dotfiles system kicad freecad solidcraft unityhub arm-gcc picotool stlink bat arduino openocd-pico esp-idf pico-sdk; do
-            # Las descargas de /opt solo existen en PC de 64 bits con apt
-            case $T in freecad|arm-gcc|picotool|stlink|bat|arduino|openocd-pico) use_upstream || continue ;; esac
-            run_check "$T"
-        done
+        for T in $TOOLS_CHECK; do run_check "$T"; done
     fi
 
     echo ""
