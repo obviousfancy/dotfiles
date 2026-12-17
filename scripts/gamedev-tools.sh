@@ -243,63 +243,6 @@ install_unreal() {
 }
 
 # -----------------------------------------------------------------------------
-# MagicaVoxel: solo existe para Windows y macOS, así que en Linux se usa con Wine.
-# Escribe su configuración y caché en su propia carpeta: se instala en tu HOME
-# (sin sudo) y las versiones anteriores se conservan por si tienes tus archivos ahí
-install_magicavoxel() {
-    section "MagicaVoxel (con Wine)"
-    if [ "$PKG_MANAGER" != "apt" ]; then
-        warn "MagicaVoxel: instala Wine y descarga el zip de https://ephtracy.github.io/"
-        return 1
-    fi
-
-    local URL VER ZIP DIR
-    URL=$(magicavoxel_url)
-    [ -n "$URL" ] || { error "No se pudo consultar la última versión de MagicaVoxel"; return 1; }
-    VER=$(basename "$URL" | sed -E 's/^MagicaVoxel-(.*)-win64\.zip$/\1/')
-
-    command -v wine &>/dev/null || { sudo apt install -y wine wine64 || return 1; }
-    command -v unzip &>/dev/null || $PKG_INSTALL unzip
-
-    ZIP=$(download_url "$URL") || { error "No se pudo descargar MagicaVoxel"; return 1; }
-    warn "GitHub no publica el SHA256 de este zip: la integridad la da solo HTTPS"
-    mkdir -p "$MV_HOME" &&
-    { [ -d "$MV_HOME/MagicaVoxel-$VER-win64" ] || unzip -q "$ZIP" -d "$MV_HOME"; } &&
-    [ -f "$MV_HOME/MagicaVoxel-$VER-win64/MagicaVoxel.exe" ] \
-        || { error "El zip no contiene MagicaVoxel.exe"; return 1; }
-    ln -sfn "MagicaVoxel-$VER-win64" "$MV_HOME/current"
-    rm -rf "$(dirname "$ZIP")"
-
-    # Prefijo de Wine propio, sin los avisos de Mono/Gecko que MagicaVoxel no usa
-    log "Preparando Wine (la primera vez tarda un poco)..."
-    WINEPREFIX="$HOME/.wine-magicavoxel" WINEARCH=win64 WINEDEBUG=-all \
-        WINEDLLOVERRIDES="mscoree,mshtml=" timeout 180 wineboot -u >/dev/null 2>&1 \
-        || warn "Wine no terminó de preparar el prefijo; se completará al abrir MagicaVoxel"
-
-    mkdir -p "$HOME/.local/bin" ~/.local/share/applications
-    cat > "$HOME/.local/bin/magicavoxel" << 'LAUNCH'
-#!/bin/bash
-export WINEPREFIX="$HOME/.wine-magicavoxel" WINEDEBUG=-all WINEDLLOVERRIDES="mscoree,mshtml="
-cd "$HOME/.local/share/magicavoxel/current" && exec wine MagicaVoxel.exe "$@"
-LAUNCH
-    chmod 755 "$HOME/.local/bin/magicavoxel"
-    cat > ~/.local/share/applications/magicavoxel.desktop << DESK
-[Desktop Entry]
-Type=Application
-Name=MagicaVoxel
-Comment=Editor de voxels y path tracer (con Wine)
-Exec=$HOME/.local/bin/magicavoxel
-Icon=applications-graphics
-Terminal=false
-Categories=Graphics;3DGraphics;
-DESK
-    update-desktop-database ~/.local/share/applications 2>/dev/null || true
-
-    success "MagicaVoxel $VER instalado. Ábrelo con:  magicavoxel"
-    warn "Versiones anteriores en $MV_HOME: bórralas cuando copies tus archivos"
-}
-
-# -----------------------------------------------------------------------------
 # Unreal Engine compilado desde el código fuente (guía oficial de Epic para Linux:
 # Setup.sh → GenerateProjectFiles.sh → make). El repositorio es privado: hay que
 # vincular tu cuenta de GitHub con tu cuenta de Epic. Tarda horas y ocupa +150 GB
@@ -361,20 +304,47 @@ install_unreal_source() {
 }
 
 # -----------------------------------------------------------------------------
-# Aseprite: se vende compilado (aseprite.org, itch.io, Steam). Solo publica el código
-# fuente, y compilarlo (Skia, clang, cmake) tarda y rompe seguido: se deja como guía
+# Aseprite: guía para compilarlo a mano. El código fuente es oficial y es el mismo
+# programa que se vende; la licencia (EULA §2g) permite compilarlo y modificarlo solo
+# para uso personal y prohíbe redistribuirlo. Pasos de su INSTALL.md oficial
 install_aseprite() {
-    section "Aseprite"
-    warn "Aseprite: el binario es de pago, el código fuente es público."
-    echo "  Es el mismo programa. Su licencia (EULA, sección 2g) permite compilar y modificar"
-    echo "  el código solo para uso personal, y prohíbe redistribuirlo."
+    section "Aseprite — compilar a mano"
+    local TAG
+    TAG=$(latest_github_release aseprite/aseprite)
+    warn "Licencia: solo para uso personal; no puedes redistribuir lo que compiles."
     echo ""
-    echo -e "  ${CYAN}Comprar (listo para usar, con actualizaciones y apoyas al autor):${NC}"
-    echo -e "    • https://www.aseprite.org/    • https://dacap.itch.io/aseprite"
-    echo -e "    • Steam (después de instalar Steam con la opción 7)"
-    echo -e "  ${CYAN}Compilar tú mismo (gratis para uso personal):${NC}"
-    echo -e "    https://github.com/aseprite/aseprite/blob/main/INSTALL.md"
-    echo -e "  ${CYAN}Alternativa libre:${NC} LibreSprite (opción de pixel art sin costo)"
+    echo -e "  ${BOLD}Última versión estable:${NC} ${TAG:-(no se pudo consultar)}"
+    echo -e "  ${BOLD}Tarda unos 15-30 min y ocupa ~3 GB.${NC}"
+    echo ""
+    echo -e "  ${CYAN}1. Dependencias${NC} (Debian/Ubuntu):"
+    echo "     sudo apt-get install -y g++ clang cmake ninja-build unzip libx11-dev \\"
+    echo "       libxcursor-dev libxi-dev libxrandr-dev libgl1-mesa-dev libfontconfig1-dev"
+    echo ""
+    echo -e "  ${CYAN}2. Código fuente${NC} (con submódulos) en la versión estable:"
+    echo "     git clone --recursive https://github.com/aseprite/aseprite.git ~/aseprite"
+    echo "     cd ~/aseprite && git checkout ${TAG:-<versión>} && git submodule update --init --recursive"
+    echo ""
+    echo -e "  ${CYAN}3a. Compilar con su script oficial${NC} (te guía y descarga Skia):"
+    echo "     cd ~/aseprite && ./build.sh"
+    echo ""
+    echo -e "  ${CYAN}3b. O compilar a mano${NC}"
+    echo "     Skia precompilado (la versión exacta está en laf/misc/skia-tag.txt):"
+    echo "       https://github.com/aseprite/skia/releases   → Skia-Linux-Release-x64.zip"
+    echo "       mkdir -p ~/deps/skia && unzip Skia-Linux-Release-x64.zip -d ~/deps/skia"
+    echo "     mkdir -p ~/aseprite/build && cd ~/aseprite/build"
+    echo "     export CC=clang CXX=clang++"
+    echo "     cmake -DCMAKE_BUILD_TYPE=RelWithDebInfo \\"
+    echo "       -DCMAKE_CXX_FLAGS:STRING=-stdlib=libstdc++ \\"
+    echo "       -DCMAKE_EXE_LINKER_FLAGS:STRING=-stdlib=libstdc++ \\"
+    echo "       -DLAF_BACKEND=skia -DSKIA_DIR=\$HOME/deps/skia \\"
+    echo "       -DSKIA_LIBRARY_DIR=\$HOME/deps/skia/out/Release-x64 \\"
+    echo "       -DSKIA_LIBRARY=\$HOME/deps/skia/out/Release-x64/libskia.a -G Ninja .."
+    echo "     ninja aseprite"
+    echo ""
+    echo -e "  ${CYAN}4. Ejecutar${NC}:  ~/aseprite/build/bin/aseprite"
+    echo ""
+    echo "  Guía oficial: https://github.com/aseprite/aseprite/blob/main/INSTALL.md"
+    echo "  Si prefieres no compilar: https://www.aseprite.org/ · https://dacap.itch.io/aseprite"
     echo ""
 }
 
@@ -401,10 +371,9 @@ show_menu() {
     echo -e "  ${GREEN} 7)${NC} Steam             — Cliente de Steam"
     echo -e "  ${GREEN} 8)${NC} Inkscape/GIMP/Audacity — Vectores, imagen y audio"
     echo -e "  ${GREEN} 9)${NC} Unreal Engine     — Binario oficial (zip de Epic, descarga manual)"
-    echo -e "  ${GREEN}10)${NC} Aseprite          — Guía (de pago)"
+    echo -e "  ${GREEN}10)${NC} Aseprite          — Guía para compilarlo a mano"
     echo -e "  ${GREEN}11)${NC} Unreal Engine     — Compilar desde el código fuente (horas, +150 GB)"
-    echo -e "  ${GREEN}12)${NC} MagicaVoxel       — Editor de voxels (con Wine)"
-    echo -e "  ${GREEN} a)${NC} Todo              — Las automáticas (1 a 8 y 12)"
+    echo -e "  ${GREEN} a)${NC} Todo              — Las automáticas (1 a 8)"
     echo -e "  ${RED} q)${NC} Volver al menú principal\n"
     read -rp "  Selección: " choice
 }
@@ -418,7 +387,6 @@ install_all_auto() {
     install_ldtk
     install_steam
     install_arte_audio
-    install_magicavoxel
 }
 
 main() {
@@ -453,7 +421,6 @@ main() {
             9)  install_unreal ;;
             10) install_aseprite ;;
             11) install_unreal_source ;;
-            12) install_magicavoxel ;;
             a)  install_all_auto ;;
             q)  return 0 ;;
             *)

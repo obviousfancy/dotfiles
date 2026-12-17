@@ -19,7 +19,6 @@ source "$SCRIPT_DIR/scripts/tools.sh"
 
 # Colores ya disponibles via detect-os
 menu() {
-  local ran=0
   while true; do
     clear
     echo -e "${BOLD}${BLUE}"
@@ -57,13 +56,12 @@ menu() {
             bash "$SCRIPT_DIR/scripts/embedded-tools.sh" --all
             bash "$SCRIPT_DIR/scripts/sdk-tools.sh" --all
             bash "$SCRIPT_DIR/scripts/gamedev-tools.sh" --all
+            post_install    # solo aquí: cada sección ya añade sus propios permisos
             ;;
         q) echo "  Saliendo."; break ;;
         *) error "Opción no válida"; sleep 1; continue ;;
     esac
-    ran=1
   done
-  [ "$ran" -eq 1 ]
 }
 
 # Lista los nombres de herramientas registrados (tools.sh), en columnas legibles
@@ -232,7 +230,7 @@ case "${1:-}" in
         ;;
     *)
         preflight_check  # Solo aparece en el flujo interactivo normal
-        menu && post_install    # solo si se entró a alguna sección
+        menu
 
         ;;
 esac

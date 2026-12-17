@@ -285,17 +285,6 @@ update_steam() {
     sudo apt update && sudo apt install --only-upgrade -y steam-launcher || FAILED+=("Steam")
 }
 
-update_magicavoxel() {
-    local CUR LATEST
-    CUR=$(magicavoxel_installed)
-    [ -n "$CUR" ] || return 0
-    section "MagicaVoxel"
-    LATEST=$(latest_magicavoxel)
-    if [ -z "$LATEST" ]; then FAILED+=("MagicaVoxel")
-    elif [ "$CUR" = "$LATEST" ]; then success "Ya está al día ($CUR)"
-    else run_installer gamedev-tools.sh install_magicavoxel || FAILED+=("MagicaVoxel"); fi
-}
-
 update_kicad() { update_system; }      # KiCad se actualiza con los paquetes del sistema
 
 # Nombres válidos para "dotfiles update <nombre>" (los de TOOLS_UPDATE, más kicad)

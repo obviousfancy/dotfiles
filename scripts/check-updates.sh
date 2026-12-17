@@ -173,13 +173,6 @@ check_krita()   { check_opt Krita   krita   's/^krita-([0-9.]+)-.*/\1/'        l
 check_tiled()   { check_opt Tiled   tiled   's/^Tiled-([0-9.]+)_.*/\1/'        latest_tiled; }
 check_ldtk()    { check_opt LDtk    ldtk    's/^LDtk-//'                       latest_ldtk; }
 
-check_magicavoxel() {
-    local CUR
-    CUR=$(magicavoxel_installed)
-    [ -n "$CUR" ] || return 0
-    compare MagicaVoxel "$CUR" "$(latest_magicavoxel)"
-}
-
 # Unreal compilado desde el código fuente en ~/UnrealEngine-src/UnrealEngine-<etiqueta>
 check_unreal() {
     local CUR LATEST
