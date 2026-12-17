@@ -451,7 +451,10 @@ install_opt_archive() {
     for OLD in "$OPT_DIR/$PREFIX"*; do
         if [ -e "$OLD" ] && [ "$OLD" != "$DEST" ]; then sudo rm -rf "$OLD"; fi
     done
-    [ -z "$CATS" ] || write_desktop "$CMD" "$LABEL" "$CATS"
+    if [ -n "$CATS" ]; then      # icono: el primer png/svg que se llame icon* o logo* dentro de la carpeta
+        write_desktop "$CMD" "$LABEL" "$CATS" \
+            "$(find "$DEST" -maxdepth 3 \( -iname 'icon*.png' -o -iname 'icon*.svg' -o -iname 'logo*.png' -o -iname 'logo*.svg' \) 2>/dev/null | head -1)"
+    fi
     rm -rf "$(dirname "$FILE")"
 }
 

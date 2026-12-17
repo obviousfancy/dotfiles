@@ -88,7 +88,12 @@ install_godot() {
     for OLD in "$OPT_DIR"/Godot_v*; do
         if [ -e "$OLD" ] && [ "$OLD" != "$DEST" ]; then sudo rm -rf "$OLD"; fi
     done
-    write_desktop godot "Godot" "Development;IDE;"
+    # El zip no trae icono: se baja el oficial del repositorio, en la misma versión
+    local ICON="$HOME/.local/share/icons/hicolor/scalable/apps/godot.svg"
+    mkdir -p "$(dirname "$ICON")"
+    curl -fsSL -m 20 -o "$ICON" "https://raw.githubusercontent.com/godotengine/godot/$(latest_godot)/misc/logo/icon.svg" \
+        || { rm -f "$ICON"; ICON=""; warn "No se pudo bajar el icono de Godot"; }
+    write_desktop godot "Godot" "Development;IDE;" "$ICON"
     success "Godot instalado correctamente"
 }
 
