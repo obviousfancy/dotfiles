@@ -83,7 +83,7 @@ dotfiles hw | dev | emb | sdk | game   # Una sección
 El aviso del temporizador usa `notify-send` (`sudo apt install libnotify-bin`). Las versiones se consultan sin la API de GitHub (redirección de `/releases/latest`) y se guardan 1 hora en `~/.cache/dotfiles`.
 
 `check` termina con código 10 si hay novedades (como `apt-check`), útil en scripts.
-Nombres válidos: `system node platformio latex vscode arduino-boards arm-gcc picotool stlink bat arduino freecad solidcraft unityhub openocd-pico esp-idf pico-sdk`.
+Nombres válidos: `system node platformio latex vscode arduino-boards arm-gcc picotool stlink bat arduino freecad solidcraft unityhub godot blender krita tiled ldtk steam openocd-pico esp-idf pico-sdk`.
 
 ---
 
