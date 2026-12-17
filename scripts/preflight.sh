@@ -296,6 +296,7 @@ Exec=$BIN_DIR/$1 %F
 Icon=${4:-applications-development}
 Terminal=false
 Categories=$3
+${5:+StartupWMClass=$5}
 DESK
     update-desktop-database ~/.local/share/applications 2>/dev/null || true
 }

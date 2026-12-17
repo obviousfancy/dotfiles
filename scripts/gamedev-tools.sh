@@ -99,7 +99,9 @@ install_godot() {
     mkdir -p "$(dirname "$ICON")"
     curl -fsSL -m 20 -o "$ICON" "https://raw.githubusercontent.com/godotengine/godot/$(latest_godot)/misc/logo/icon.svg" \
         || { rm -f "$ICON"; ICON=""; warn "No se pudo bajar el icono de Godot"; }
-    write_desktop godot "Godot" "Development;IDE;" "$ICON"
+    write_desktop godot "Godot" "Development;IDE;" "$ICON" "Godot"
+    # Godot Mono necesita el SDK de .NET para abrir o crear proyectos C#
+    command -v dotnet &>/dev/null || install_dotnet || warn "Sin .NET SDK, Godot Mono no podrá abrir proyectos (opción 15)"
     success "Godot Mono instalado correctamente (C# requiere el SDK de .NET: opción 15)"
 }
 
@@ -495,6 +497,9 @@ install_dotnet() {
         rm -rf "$(dirname "$FILE")"
     fi
     sudo ln -sfn "$DEST/dotnet" "$BIN_DIR/dotnet" || return 1
+    # Registro oficial de la instalación: Godot, MSBuild y los apphost buscan hostfxr aquí
+    local CONF="${DOTNET_CONF_DIR:-/etc/dotnet}"
+    sudo mkdir -p "$CONF" && echo "$DEST" | sudo tee "$CONF/install_location" >/dev/null || return 1
     for OLD in "$OPT_DIR"/dotnet-*; do
         if [ -e "$OLD" ] && [ "$OLD" != "$DEST" ]; then sudo rm -rf "$OLD"; fi
     done
