@@ -238,7 +238,18 @@ update_bat()    { update_deb bat sharkdp/bat embedded-tools.sh install_bat; }
 update_solidcraft() {
     dpkg-query -W solidcraft &>/dev/null || return 0
     section "SolidCraft"
-    sudo apt update && sudo apt install --only-upgrade solidcraft || FAILED+=("SolidCraft")
+    sudo apt update || { FAILED+=("SolidCraft"); return; }
+    solidcraft_versions
+
+    if version_gt "$SC_GH" "$SC_CUR" && version_gt "$SC_GH" "$SC_APT"; then
+        # GitHub tiene una versión que el repositorio apt aún no publica
+        log "Nueva en GitHub ($SC_GH), el repositorio apt tiene ${SC_APT:-nada}: se instala el .deb"
+        run_installer hardware-tools.sh install_solidcraft_github || FAILED+=("SolidCraft")
+    elif version_gt "$SC_APT" "$SC_CUR"; then
+        sudo apt install --only-upgrade -y solidcraft || FAILED+=("SolidCraft")
+    else
+        success "Ya está al día ($SC_CUR)"
+    fi
 }
 
 # Nombres válidos para "dotfiles update <nombre>"

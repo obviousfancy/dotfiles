@@ -368,6 +368,28 @@ install_solidcraft() {
 }
 
 # -----------------------------------------------------------------------------
+# Instala el .deb de la última release de GitHub (con SHA256 verificado).
+# Es el mismo paquete: apt lo sigue actualizando después. Sirve cuando el
+# repositorio apt todavía no publicó la versión nueva
+install_solidcraft_github() {
+    section "SolidCraft (desde GitHub)"
+    local ARCH FILE
+    case "$(uname -m)" in
+        x86_64)  ARCH=x86_64 ;;
+        aarch64) ARCH=aarch64 ;;
+        *) error "Arquitectura sin paquete oficial: $(uname -m)"; return 1 ;;
+    esac
+
+    FILE=$(download_github_asset tangency-labs/solidcraft "solidcraft-[0-9.]+-linux-$ARCH\\.deb\$") &&
+    verify_github_asset tangency-labs/solidcraft "$FILE" &&
+    sudo apt install -y "$FILE" \
+        || { error "SolidCraft no se actualizó (razón arriba)"; return 1; }
+    rm -rf "$(dirname "$FILE")"
+
+    success "SolidCraft instalado desde GitHub"
+}
+
+# -----------------------------------------------------------------------------
 install_latex() {
     section "LaTeX (TeX Live)"
     log "Iniciando instalación de LaTeX..."

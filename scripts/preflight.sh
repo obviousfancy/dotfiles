@@ -121,6 +121,21 @@ latest_github_release() {
         | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -1
 }
 
+# ¿La versión $1 es más nueva que $2? Ignora la revisión del empaquetado (0.66.0-1 = 0.66.0)
+version_gt() {
+    [ -n "$1" ] && { [ -z "$2" ] || dpkg --compare-versions "${1%-*}" gt "${2%-*}"; }
+}
+
+# SolidCraft: versión instalada, la del repositorio apt y la última de GitHub.
+# Deja el resultado en SC_CUR, SC_APT y SC_GH (vacío = no se pudo saber)
+solidcraft_versions() {
+    SC_CUR=$(dpkg-query -W -f='${Version}' solidcraft 2>/dev/null)
+    SC_APT=$(apt-cache policy solidcraft 2>/dev/null | awk '/Candidate:/ {print $2}')
+    [ "$SC_APT" = "(none)" ] && SC_APT=""
+    SC_GH=$(latest_github_release tangency-labs/solidcraft)
+    SC_GH=${SC_GH#v}
+}
+
 # Último tag estable de KiCad (descarta -rc y las X.99 de desarrollo)
 latest_kicad_version() {
     ensure_curl

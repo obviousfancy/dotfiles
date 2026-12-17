@@ -55,11 +55,20 @@ check_freecad() {
 
 # Compara con lo que ofrece su repositorio (según la última "apt update")
 check_solidcraft() {
-    local CUR NEW
-    CUR=$(dpkg-query -W -f='${Version}' solidcraft 2>/dev/null)
-    [ -n "$CUR" ] || return 0
-    NEW=$(apt-cache policy solidcraft | awk 'NR==3 {print $2}')
-    compare SolidCraft "$CUR" "$NEW"
+    solidcraft_versions
+    [ -n "$SC_CUR" ] || return 0
+    if [ -z "$SC_GH" ] && [ -z "$SC_APT" ]; then bad SolidCraft; return; fi
+
+    if version_gt "$SC_GH" "$SC_CUR" || version_gt "$SC_APT" "$SC_CUR"; then
+        new SolidCraft "$SC_CUR" "${SC_GH:-$SC_APT}"
+    else
+        ok SolidCraft "$SC_CUR"
+    fi
+    printf "      apt: %s · GitHub: %s\n" "${SC_APT:-?}" "${SC_GH:-?}"
+    # GitHub va por delante: el repositorio apt todavía no publicó esa versión
+    if version_gt "$SC_GH" "$SC_APT"; then
+        warn "      El repositorio apt va atrasado: 'dotfiles update solidcraft' instala el .deb de GitHub"
+    fi
 }
 
 check_arduino() {
