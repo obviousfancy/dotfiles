@@ -1,7 +1,7 @@
 #!/bin/bash
 # =============================================================================
 # hardware-tools.sh — Herramientas EDA y programación de hardware
-# Herramientas: KiCad, Arduino IDE, Vivado, LaTeX
+# Herramientas: KiCad, FreeCAD, Arduino IDE, Vivado, LaTeX
 # =============================================================================
 
 # Importar detección de OS y funciones de log
@@ -28,40 +28,106 @@ exec > >(tee -a "$LOG_FILE")
 
 install_kicad() {
     section "KiCad"
-    log "Iniciando instalación de KiCad..."
+    log "Consultando la última versión estable de KiCad..."
 
-    # ─── PEGA TU CÓDIGO AQUÍ ────────────────────────────────────────────────
+    local LATEST
+    LATEST=$(latest_kicad_version)
+    if [ -n "$LATEST" ]; then
+        success "Última versión estable publicada: $LATEST"
+    else
+        warn "No se pudo consultar la última versión (razón arriba) — https://www.kicad.org/download/"
+    fi
+
     case $PKG_MANAGER in
         apt)
-
-
-            ## https://launchpad.net/~kicad
-            ## Verify current version for the PPA 
-            sudo add-apt-repository ppa:kicad/kicad-10.0-releases                   #Update with latest stable version kicad-<version>-releases
-
-            sudo apt update                                                         #Update package lists
-
-            sudo apt install --install-recommends kicad                             #Install KiCad with recommended dependencies
-
-            sudo apt update && sudo apt upgrade -y                                  #Upgrade all packages to latest versions -y es para responder "sí" automáticamente a cualquier pregunta
-
-
-            # tu código para ubuntu/debian
+            sudo apt update
+            if is_ubuntu; then
+                install_kicad_ubuntu "$LATEST" || return 1
+            else
+                install_kicad_debian "$LATEST" || return 1
+            fi
             ;;
-        dnf)
-            # tu código para fedora
-            ;;
-        pacman)
-            # tu código para arch
-            ;;
+        dnf)    sudo dnf install -y kicad || return 1 ;;
+        pacman) sudo pacman -S --noconfirm kicad || return 1 ;;
         *)
             warn "KiCad: instalación manual → https://www.kicad.org/download/"
             return 1
             ;;
     esac
-    # ────────────────────────────────────────────────────────────────────────
 
     success "KiCad instalado correctamente"
+}
+
+# Ubuntu: PPA oficial de la serie (ej: 10.0.8 → kicad-10.0-releases)
+install_kicad_ubuntu() {
+    if [ -z "$1" ]; then
+        error "No se agregó el PPA: sin la última versión no se sabe cuál usar"
+        return 1
+    fi
+    local SERIES="${1%%.*}.0"
+
+    local CODENAME
+    CODENAME=$(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")
+
+    # Verificar que el PPA publique paquetes para esta versión de Ubuntu
+    local URL="https://ppa.launchpadcontent.net/kicad/kicad-$SERIES-releases/ubuntu/dists/$CODENAME/Release"
+    if ! curl -fsIL -m 15 "$URL" >/dev/null; then
+        error "No se pudo verificar el PPA kicad-$SERIES-releases para '$CODENAME'"
+        warn "Revisa https://launchpad.net/~kicad"
+        return 1
+    fi
+
+    sudo apt install -y software-properties-common &&
+    sudo add-apt-repository -y "ppa:kicad/kicad-$SERIES-releases" &&
+    sudo apt update &&
+    sudo apt install --install-recommends kicad &&
+    sudo apt upgrade -y
+}
+
+# Debian: los PPA no funcionan aquí. Flathub trae la última; apt va atrasado
+install_kicad_debian() {
+    local CODENAME SUITE SOURCES STABLE_VER BPO_VER choice_kicad
+    CODENAME=$(. /etc/os-release && echo "$VERSION_CODENAME")
+    SUITE="$CODENAME-backports"
+    SOURCES="/etc/apt/sources.list.d/debian-backports.sources"
+
+    # Activar backports solo si apt todavía no lo conoce
+    if ! apt-cache policy | grep -q "$SUITE"; then
+        log "Activando $SUITE para ver la versión más nueva..."
+        sudo tee "$SOURCES" > /dev/null << EOF &&
+Types: deb
+URIs: http://deb.debian.org/debian
+Suites: $SUITE
+Components: main
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+EOF
+        sudo apt update || return 1
+    fi
+
+    STABLE_VER=$(apt-cache madison kicad | awk -v s=" $CODENAME/main" 'index($0, s) {print $3; exit}')
+    BPO_VER=$(apt-cache madison kicad | awk -v s=" $SUITE/main" 'index($0, s) {print $3; exit}')
+
+    echo -e "\n  Versiones disponibles para Debian:\n"
+    echo -e "  ${GREEN}1)${NC} Flathub    — última estable (${1:-no consultada})"
+    echo -e "  ${GREEN}2)${NC} backports  — ${BPO_VER:-no disponible}"
+    echo -e "  ${GREEN}3)${NC} estable    — ${STABLE_VER:-no disponible}"
+    echo -e "  ${RED}q)${NC} Cancelar\n"
+    read -rp "  Selección: " choice_kicad
+
+    case $choice_kicad in
+        1)
+            sudo apt install -y flatpak &&
+            sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo &&
+            sudo flatpak install -y flathub org.kicad.KiCad &&
+            warn "Si no aparece en el menú, cierra sesión. Terminal: flatpak run org.kicad.KiCad"
+            ;;
+        2)  sudo apt install --install-recommends -t "$SUITE" kicad ;;
+        3)  sudo apt install --install-recommends kicad ;;
+        *)
+            warn "Instalación de KiCad cancelada"
+            return 1
+            ;;
+    esac
 }
 
 # -----------------------------------------------------------------------------
@@ -74,7 +140,15 @@ install_arduino() {
     section "Arduino IDE 2"
     log "Iniciando instalación de Arduino IDE..."
  
-    INSTALLER=$(wait_for_file ~/Downloads "arduino-ide_*.zip" "Arduino IDE")
+    # PC de 64 bits: se descarga sola la última versión. Otras: descarga manual
+    if use_upstream; then
+        INSTALLER=$(download_github_asset arduino/arduino-ide 'Linux_64bit\.zip$') || {
+            error "No se pudo descargar Arduino IDE (razón arriba)"
+            return 1
+        }
+    else
+        INSTALLER=$(wait_for_file ~/Downloads "arduino-ide_*.zip" "Arduino IDE")
+    fi
     
     # extract() retorna la ruta del tmpdir via echo
     EXTRACTED=$(extract "$INSTALLER" "arduino")
@@ -87,8 +161,14 @@ install_arduino() {
     sudo -v
  
     # Mover contenido a /opt/
-    sudo rm -rf /opt/arduino-ide && echo "rm ok" || echo "rm falló"
-    sudo mv "$EXTRACTED"/arduino-ide_* /opt/arduino-ide && echo "mv ok" || error "mv falló"
+    local SRC
+    SRC=$(find "$EXTRACTED" -mindepth 1 -maxdepth 1 -type d -name "arduino-ide_*" | head -1)
+    if [ -z "$SRC" ]; then
+        error "El archivo descargado no contiene Arduino IDE — no se cambió nada"
+        return 1
+    fi
+    sudo rm -rf /opt/arduino-ide
+    sudo mv "$SRC" /opt/arduino-ide || { error "No se pudo mover a /opt"; return 1; }
     rm -rf "$EXTRACTED"
  
     # --- 2. Asignar propiedad al usuario ---
@@ -107,6 +187,7 @@ install_arduino() {
     # --- 5. Crear configuración del CLI para evitar error de JSON ---
     echo "⚙️  Creando configuración del CLI..."
     mkdir -p ~/.arduinoIDE
+if [ ! -f ~/.arduinoIDE/arduino-cli.yaml ]; then
 cat > ~/.arduinoIDE/arduino-cli.yaml << EOF
 board_manager:
     additional_urls: []
@@ -115,6 +196,7 @@ directories:
     downloads: $HOME/.arduino15/staging
     user: $HOME/Arduino    
 EOF
+fi
 
 
     # --- 6. Wrapper para terminal ---
@@ -159,9 +241,98 @@ EOF
     echo ""
  
     success "Arduino IDE instalado correctamente"
+
+    # Al actualizar no hace falta: las placas ya están y se actualizan aparte
+    if [ ! -d "$HOME/.arduino15/packages/esp32" ] || [ ! -d "$HOME/.arduino15/packages/rp2040" ]; then
+        install_arduino_boards
+    fi
 }
 
 
+
+# -----------------------------------------------------------------------------
+# Agrega los índices de placas e instala la última versión de cada núcleo
+install_arduino_boards() {
+    section "Placas ESP32 y Pico para Arduino IDE"
+    if [ ! -d /opt/arduino-ide ]; then
+        error "Arduino IDE no está instalado — usa primero la opción 2"
+        return 1
+    fi
+
+    arduino_cli config add board_manager.additional_urls \
+        https://espressif.github.io/arduino-esp32/package_esp32_index.json \
+        https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json &&
+    arduino_cli core update-index &&
+    arduino_cli core install esp32:esp32 &&
+    arduino_cli core install rp2040:rp2040 \
+        || { error "No se instalaron las placas (razón arriba)"; return 1; }
+
+    success "Placas ESP32 y Pico / Pico 2 listas"
+}
+
+# -----------------------------------------------------------------------------
+# AppImage oficial de GitHub: los paquetes de la distro van muy atrasados.
+# Se extrae en $OPT_DIR, así no hace falta FUSE
+install_freecad() {
+    section "FreeCAD"
+
+    if ! use_upstream; then
+        case $PKG_MANAGER in
+            dnf)    sudo dnf install -y freecad ;;
+            pacman) sudo pacman -S --noconfirm freecad ;;
+            *)      warn "FreeCAD: instalación manual → https://www.freecad.org/downloads.php"
+                    return 1 ;;
+        esac
+        return
+    fi
+
+    # /var/tmp porque /tmp suele estar en RAM y el AppImage es grande
+    local FILE DEST WORK ICON OLD
+    FILE=$(TMPDIR=/var/tmp download_github_asset FreeCAD/FreeCAD 'Linux-x86_64\.AppImage$') &&
+    verify_github_asset FreeCAD/FreeCAD "$FILE" \
+        || { error "FreeCAD no se instaló (razón arriba)"; return 1; }
+
+    DEST="$OPT_DIR/$(basename "$FILE" .AppImage)"
+    if [ ! -d "$DEST" ]; then
+        log "Extrayendo $(basename "$FILE")..."
+        WORK=$(mktemp -d -p /var/tmp dotfiles-XXXXXX) &&
+        chmod +x "$FILE" &&
+        ( cd "$WORK" && "$FILE" --appimage-extract >/dev/null ) &&
+        chmod 755 "$WORK/squashfs-root" &&
+        sudo mkdir -p "$OPT_DIR" &&
+        sudo mv "$WORK/squashfs-root" "$DEST" &&
+        sudo chown -R root:root "$DEST" \
+            || { error "No se pudo extraer FreeCAD"; return 1; }
+        rm -rf "$WORK"
+    fi
+    rm -rf "$(dirname "$FILE")"
+
+    # El AppImage trae carpetas que solo su dueño puede leer
+    sudo chmod -R a+rX "$DEST" &&
+    sudo ln -sfn "$DEST/AppRun" "$BIN_DIR/freecad" || return 1
+
+    # Cada versión ocupa varios GB: se borran las anteriores
+    for OLD in "$OPT_DIR"/FreeCAD_*; do
+        [ "$OLD" = "$DEST" ] || sudo rm -rf "$OLD"
+    done
+
+    # Nombre exacto: el AppImage también trae launch-error.svg (una X)
+    ICON="$DEST/org.freecad.FreeCAD.svg"
+    mkdir -p ~/.local/share/applications
+    cat > ~/.local/share/applications/freecad.desktop << EOF
+[Desktop Entry]
+Type=Application
+Name=FreeCAD
+Comment=Modelado CAD 3D paramétrico
+Exec=$BIN_DIR/freecad %F
+Icon=$ICON
+Terminal=false
+Categories=Graphics;Engineering;
+EOF
+    update-desktop-database ~/.local/share/applications 2>/dev/null || true
+
+    success "FreeCAD instalado correctamente"
+}
 
 # -----------------------------------------------------------------------------
 install_latex() {
@@ -176,18 +347,21 @@ install_latex() {
             # Verify the mirror repositories for the latest TeX Live distribution
             # https://www.tug.org/texlive/quickinstall.html
             
-            # ✅ Envolver en subshell — el cd queda aislado
+            # Carpeta temporal nueva: evita reutilizar un instalador viejo de /tmp
+            # El subshell aísla el cd
             (
-                cd /tmp
-                wget https://mirror.ctan.org/systems/texlive/tlnet/install-tl-unx.tar.gz
-                zcat < install-tl-unx.tar.gz | tar xf -
-                cd install-tl-2*
+                cd "$(mktemp -d -t texlive-XXXXXX)" &&
+                wget https://mirror.ctan.org/systems/texlive/tlnet/install-tl-unx.tar.gz &&
+                tar -xzf install-tl-unx.tar.gz &&
+                cd install-tl-2* &&
                 sudo perl ./install-tl --no-interaction
-            )
+            ) || { error "LaTeX no se instaló (razón arriba)"; return 1; }
 
-            # Esto va FUERA de la subshell — solo si no existe ya
-            if ! grep -q "texlive" "$HOME/.bashrc"; then
-                echo 'export PATH=/usr/local/texlive/2026/bin/x86_64-linux:$PATH' >> ~/.bashrc
+            # El PATH debe apuntar al año recién instalado: se reemplaza la línea anterior
+            TEXBIN=$(ls -d /usr/local/texlive/20*/bin/x86_64-linux 2>/dev/null | sort | tail -1)
+            if [ -n "$TEXBIN" ]; then
+                sed -i '\|^export PATH=/usr/local/texlive/|d' "$HOME/.bashrc"
+                echo "export PATH=$TEXBIN:\$PATH" >> "$HOME/.bashrc"
             fi
 
            # En lugar de pdflatex --version, agregar esto:
@@ -196,9 +370,9 @@ install_latex() {
             #pdfTeX <your-version> (TeX Live <your current year>)
             # tu código aquí
             ;;
-        dnf)
-            ;;
-        pacman)
+        *)
+            warn "LaTeX: instalación automática solo con apt"
+            return 1
             ;;
     esac
     # ────────────────────────────────────────────────────────────────────────
@@ -249,6 +423,8 @@ show_menu() {
     echo -e "  ${GREEN}2)${NC} Arduino IDE 2     — Placas Arduino / ESP32"
     echo -e "  ${GREEN}3)${NC} LaTeX             — Redacción técnica y reportes"
     echo -e "  ${GREEN}4)${NC} Vivado            — FPGA (AMD/Xilinx)"
+    echo -e "  ${GREEN}5)${NC} Placas Arduino    — Núcleos ESP32 y Pico"
+    echo -e "  ${GREEN}6)${NC} FreeCAD           — Modelado CAD 3D"
     echo -e "  ${GREEN}a)${NC} Todo              — Instalar todas las herramientas"
     echo -e "  ${RED}q)${NC} Volver al menú principal\n"
     read -rp "  Selección: " choice
@@ -256,40 +432,53 @@ show_menu() {
 
 main() {
     check_not_root
+
+    # Usado por update-tools.sh para ejecutar un solo instalador
+    if [[ "${1:-}" == "--run" ]]; then
+        "$2"
+        return
+    fi
     check_internet
 
     # Si se llama con --all desde install.sh, instala todo sin menú
     if [[ "${1:-}" == "--all" ]]; then
         install_kicad
+        install_freecad
         install_arduino
         install_latex
         install_vivado
         return
     fi
 
-    show_menu
+    # Tras instalar (o fallar) se vuelve a este menú; q regresa al principal
+    while true; do
+        show_menu
 
-    case $choice in
-        1) install_kicad ;;
-        2) install_arduino ;;
-        3) install_latex ;;
-        4) install_vivado ;;
-        a)
-            install_kicad
-            install_arduino
-            install_latex
-            install_vivado
-            ;;
-        q) exit 0 ;;
-        *)
-            error "Opción no válida: '$choice'"
-            sleep 1
-            main  # Vuelve a mostrar el menú
-            ;;
-    esac
+        case $choice in
+            1) install_kicad ;;
+            2) install_arduino ;;
+            3) install_latex ;;
+            4) install_vivado ;;
+            5) install_arduino_boards ;;
+            6) install_freecad ;;
+            a)
+                install_kicad
+                install_freecad
+                install_arduino
+                install_latex
+                install_vivado
+                ;;
+            q) return 0 ;;
+            *)
+                error "Opción no válida: '$choice'"
+                sleep 1
+                continue
+                ;;
+        esac
 
-    echo ""
-    read -rp "  Presiona Enter para continuar..." _
+        echo ""
+        read -rp "  Presiona Enter para volver al menú..." _ || return 0
+    done
 }
 
 main "$@"

@@ -23,14 +23,19 @@ Automate the installation and setting up of hardware tools , develop and debug a
 
 ```
 dotfiles/
-├── install.sh                  # Orquestador principal
+├── get.sh                      # Instalador de una línea (curl | bash)
+├── install.sh                  # Orquestador principal / comando dotfiles
 ├── scripts/
 │   ├── detect-os.sh            # Detección de distro y package manager
-│   ├── hardware-tools.sh       # KiCad, OpenOCD, Arduino IDE, Vivado
+│   ├── hardware-tools.sh       # KiCad, FreeCAD, OpenOCD, Arduino IDE, Vivado
 │   ├── dev-tools.sh            # VS Code, Docker, Git, JetBrains
-│   └── embedded-tools.sh       # ARM GCC, STM32CubeIDE, debug tools
+│   ├── embedded-tools.sh       # ARM GCC, STM32CubeIDE, debug tools
+│   ├── sdk-tools.sh            # picotool, Pico SDK, ESP-IDF, PlatformIO
+│   ├── update-tools.sh         # Actualiza lo instalado (dotfiles update)
+│   ├── check-updates.sh        # Revisa versiones sin instalar (dotfiles check)
+│   └── versions.sh             # Versión de ESP-IDF (latest o fija)
 ├── configs/
-│   └── .gitconfig              # Configuración base de Git
+│   └── vscode-extensions.txt   # Extensiones de VS Code
 ├── docs/
 │   ├── ubuntu-setup.md         # Bitácora de instalación en Ubuntu 26.04
 │   ├── kicad.md                # Notas específicas de KiCad
@@ -42,22 +47,35 @@ dotfiles/
 
 ## 🚀 Instalación rápida
 
+Una línea (clona en `~/.dotfiles` y crea el comando `dotfiles`):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Obviousfancy/dotfiles/main/get.sh | bash
+```
+
+O a mano:
+
 ```bash
 git clone https://github.com/obviousfancy/dotfiles.git
 cd dotfiles
-chmod +x install.sh
-./install.sh
+./install.sh link      # crea el comando "dotfiles"
 ```
 
-### Opciones
+### El comando `dotfiles`
 
 ```bash
-./install.sh           # Menú interactivo
-./install.sh --all     # Instalar todo
-./install.sh --hw      # Solo herramientas de hardware
-./install.sh --dev     # Solo herramientas de desarrollo
-./install.sh --emb     # Solo toolchain embedded
+dotfiles                  # Menú interactivo (u = submenú de actualizaciones)
+dotfiles check            # Qué hay de nuevo, sin instalar nada
+dotfiles check freecad    # Revisar una sola herramienta
+dotfiles update           # Actualizar todo lo instalado
+dotfiles update freecad   # Actualizar una sola herramienta
+dotfiles self-update      # Actualizar los propios dotfiles (git pull)
+dotfiles all              # Instalar todo
+dotfiles hw | dev | emb | sdk   # Una sección
 ```
+
+`check` termina con código 10 si hay novedades (como `apt-check`), útil en scripts.
+Nombres válidos: `system node platformio latex vscode arduino-boards arm-gcc picotool stlink bat arduino freecad openocd-pico esp-idf pico-sdk`.
 
 ---
 
@@ -66,7 +84,8 @@ chmod +x install.sh
 ### Hardware (EDA & Programación)
 | Herramienta | Versión | Método | Notas |
 |---|---|---|---|
-| **KiCad** | 10.0.x | PPA oficial | PCB y esquemáticos |
+| **KiCad** | Según distro | PPA oficial (Ubuntu) / Flathub (Debian) | PCB y esquemáticos |
+| **FreeCAD** | Última estable | AppImage oficial de GitHub (SHA256 verificado) | Modelado CAD 3D |
 | **OpenOCD** | apt | apt | Debug JTAG/SWD |
 | **Arduino IDE 2** | 2.3.x | AppImage oficial | Boards Arduino/ESP |
 | **Vivado** | — | Manual (AMD) | Requiere cuenta AMD |

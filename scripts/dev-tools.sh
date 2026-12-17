@@ -31,10 +31,10 @@ install_vscode() {
  
     case $PKG_MANAGER in
         apt)
-            sudo apt install -y wget gpg
+            sudo apt install -y wget gpg &&
             wget -qO- https://packages.microsoft.com/keys/microsoft.asc \
-                | sudo gpg --dearmor -o /usr/share/keyrings/microsoft.gpg
-            sudo tee /etc/apt/sources.list.d/vscode.sources > /dev/null << EOF
+                | sudo gpg --yes --dearmor -o /usr/share/keyrings/microsoft.gpg &&
+            sudo tee /etc/apt/sources.list.d/vscode.sources > /dev/null << EOF &&
 Types: deb
 URIs: https://packages.microsoft.com/repos/code
 Suites: stable
@@ -42,12 +42,12 @@ Components: main
 Architectures: amd64,arm64,armhf
 Signed-By: /usr/share/keyrings/microsoft.gpg
 EOF
-            sudo apt update
+            sudo apt update &&
             sudo apt install -y code
             ;;
         dnf)
-            sudo rpm --import https://packages.microsoft.com/keys/microsoft.asc
-            sudo tee /etc/yum.repos.d/vscode.repo << EOF
+            sudo rpm --import https://packages.microsoft.com/keys/microsoft.asc &&
+            sudo tee /etc/yum.repos.d/vscode.repo << EOF &&
 [code]
 name=Visual Studio Code
 baseurl=https://packages.microsoft.com/yumrepos/vscode
@@ -59,12 +59,39 @@ EOF
             ;;
         pacman)
             warn "En Arch usa: yay -S visual-studio-code-bin"
+            return 1
             ;;
     esac
  
+    if ! command -v code &>/dev/null; then
+        error "VS Code no se instaló — revisa los errores de arriba"
+        return 1
+    fi
     success "VS Code instalado correctamente"
 }
 
+
+# -----------------------------------------------------------------------------
+# La lista vive en configs/vscode-extensions.txt
+install_vscode_extensions() {
+    section "Extensiones de VS Code"
+    if ! command -v code &>/dev/null; then
+        error "VS Code no está instalado — usa primero la opción 1"
+        return 1
+    fi
+
+    local LIST="$SELF_DIR/../configs/vscode-extensions.txt" ext _ FAILED=0
+    while read -r ext _ <&3; do
+        [[ -z "$ext" || "$ext" == \#* ]] && continue
+        code --install-extension "$ext" --force || FAILED=1    # --force = última versión
+    done 3< "$LIST"
+
+    if [ "$FAILED" -ne 0 ]; then
+        error "Alguna extensión no se instaló (razón arriba)"
+        return 1
+    fi
+    success "Extensiones instaladas"
+}
 
 # -----------------------------------------------------------------------------
 install_git() {
@@ -83,6 +110,11 @@ install_git() {
     read -rp "  Email para Git (mismo que GitHub): " GIT_EMAIL
     echo ""
 
+    if [ -z "$GIT_NAME" ] || [ -z "$GIT_EMAIL" ]; then
+        error "Nombre y email son obligatorios — no se cambió la configuración"
+        return 1
+    fi
+
     git config --global user.name "$GIT_NAME"
     git config --global user.email "$GIT_EMAIL"
     git config --global init.defaultBranch main
@@ -99,7 +131,6 @@ install_git() {
     else
         warn "Ya existe clave SSH en $SSH_KEY — no se generó una nueva"
     fi
- UDEV_RULES=$(find /opt/stm32cubeide -name "*.rules" 2>/dev/null | head -1)
     echo ""
     warn "Copia esta clave pública en GitHub → Settings → SSH Keys:"
     echo "  ────────────────────────────────────────"
@@ -118,17 +149,11 @@ install_docker() {
 
     case $PKG_MANAGER in
         apt)
-            sudo apt install -y ca-certificates curl
-            sudo install -m 0755 -d /etc/apt/keyrings
-            curl -fsSL https://download.docker.com/linux/ubuntu/gpg \
-                | sudo gpg --dearmor -o /etc/apt/keyrings/docker.gpg
-            sudo chmod a+r /etc/apt/keyrings/docker.gpg
-            echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.gpg] \
-                https://download.docker.com/linux/ubuntu \
-                $(. /etc/os-release && echo "$VERSION_CODENAME") stable" \
-                | sudo tee /etc/apt/sources.list.d/docker.list
-            sudo apt update
-            sudo apt install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin
+            if is_ubuntu; then
+                install_docker_ubuntu || return 1
+            else
+                install_docker_debian || return 1
+            fi
             ;;
         dnf)
             sudo dnf config-manager --add-repo https://download.docker.com/linux/fedora/docker-ce.repo
@@ -139,11 +164,49 @@ install_docker() {
             ;;
     esac
 
+    if ! command -v docker &>/dev/null; then
+        error "Docker no se instaló — revisa los errores de arriba"
+        return 1
+    fi
+
     sudo systemctl enable --now docker
     sudo usermod -aG docker "$USER"
 
     success "Docker instalado"
-  
+}
+
+install_docker_ubuntu() {
+    local CODENAME
+    CODENAME=$(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")
+    install_docker_repo ubuntu "$CODENAME"
+}
+
+install_docker_debian() {
+    local CODENAME
+    CODENAME=$(. /etc/os-release && echo "$VERSION_CODENAME")
+    install_docker_repo debian "$CODENAME"
+}
+
+# Uso: install_docker_repo <ubuntu|debian> <codename>
+install_docker_repo() {
+    local DISTRO="$1" CODENAME="$2"
+    local BASE="https://download.docker.com/linux/$DISTRO"
+
+    sudo apt install -y ca-certificates curl gpg
+
+    # Verificar antes de agregarlo — un repo inexistente rompe 'apt update'
+    if ! curl -fsIL -m 15 "$BASE/dists/$CODENAME/Release" >/dev/null; then
+        error "No se pudo verificar el repositorio de Docker para $DISTRO '$CODENAME'"
+        return 1
+    fi
+
+    sudo install -m 0755 -d /etc/apt/keyrings &&
+    curl -fsSL "$BASE/gpg" | sudo gpg --yes --dearmor -o /etc/apt/keyrings/docker.gpg &&
+    sudo chmod a+r /etc/apt/keyrings/docker.gpg &&
+    echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] $BASE $CODENAME stable" \
+        | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null &&
+    sudo apt update &&
+    sudo apt install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin
 }
 
 # -----------------------------------------------------------------------------
@@ -161,7 +224,14 @@ install_jetbrains() {
  
     # El tar.gz contiene una carpeta jetbrains-toolbox-X.X.X/
     # la movemos a /opt/ y la renombramos
-    sudo mv "$EXTRACTED"/jetbrains-toolbox-* /opt/jetbrains-toolbox
+    local SRC
+    SRC=$(find "$EXTRACTED" -mindepth 1 -maxdepth 1 -type d -name "jetbrains-toolbox-*" | head -1)
+    if [ -z "$SRC" ]; then
+        error "El archivo descargado no contiene JetBrains Toolbox"
+        return 1
+    fi
+    sudo rm -rf /opt/jetbrains-toolbox
+    sudo mv "$SRC" /opt/jetbrains-toolbox
     rm -rf "$EXTRACTED"
  
     sudo chown -R "$USER":"$USER" /opt/jetbrains-toolbox
@@ -182,9 +252,14 @@ install_nodejs() {
 
     # nvm no se detecta con command -v porque es una función de shell, no un binario
     # Por eso verificamos si existe el directorio de instalación
-    if [ ! -d "$HOME/.nvm" ]; then
-        log "Instalando nvm..."
-        curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.4/install.sh | bash
+    if [ ! -s "$HOME/.nvm/nvm.sh" ]; then
+        NVM_VERSION=$(latest_github_release nvm-sh/nvm)
+        if [ -z "$NVM_VERSION" ]; then
+            error "No se instaló nvm: no se pudo consultar la última versión (razón arriba)"
+            return 1
+        fi
+        log "Instalando nvm $NVM_VERSION..."
+        curl -o- "https://raw.githubusercontent.com/nvm-sh/nvm/$NVM_VERSION/install.sh" | bash
     else
         warn "nvm ya está instalado"
     fi
@@ -192,10 +267,14 @@ install_nodejs() {
     # Cargar nvm en el proceso actual del script
     # \. es equivalente a source pero más portable
     export NVM_DIR="$HOME/.nvm"
+    if [ ! -s "$NVM_DIR/nvm.sh" ]; then
+        error "nvm no se instaló — revisa los errores de arriba"
+        return 1
+    fi
     \. "$NVM_DIR/nvm.sh"
 
     log "Instalando Node.js LTS..."
-    nvm install 24
+    nvm install --lts || { error "No se pudo instalar Node.js (razón arriba)"; return 1; }
 
     node -v
     npm -v
@@ -213,41 +292,16 @@ install_vite_react() {
         warn "Node.js no está instalado."
         read -rp "  ¿Instalar Node.js ahora? [s/N]: " confirm
         if [[ "$confirm" =~ ^[sS]$ ]]; then
-            install_nodejs
+            install_nodejs || return 1
         else
             error "Instala Node.js primero. Abortando."
             return 1
         fi
     fi
 
-    # Vite se usa# -----------------------------------------------------------------------------
-install_jetbrains() {
-    section "JetBrains Toolbox"
-    log "Buscando instalador de JetBrains Toolbox..."
- 
-    # INSTALLER=$(find ~/Downloads -name "jetbrains-toolbox-*.tar.gz" 2>/dev/null | head -1)
- 
-    INSTALLER=$(wait_for_file ~/Downloads "jetbrains-toolbox-*.tar.gz" "JetBrains Toolbox")
- 
-    log "Instalador encontrado: $(basename "$INSTALLER")"
-    EXTRACTED=$(extract "$INSTALLER" "jetbrains-toolbox")
- 
-    # El tar.gz contiene una carpeta jetbrains-toolbox-X.X.X/
-    # la movemos a /opt/ y la renombramos
-    sudo mv "$EXTRACTED"/jetbrains-toolbox-* /opt/jetbrains-toolbox
-    rm -rf "$EXTRACTED"
- 
-    sudo chown -R "$USER":"$USER" /opt/jetbrains-toolbox
- 
-    # El ejecutable vive en bin/ dentro de la carpeta
-    sudo ln -sf /opt/jetbrains-toolbox/bin/jetbrains-toolbox /usr/local/bin/jetbrains-toolbox
- 
-    success "JetBrains Toolbox instalado"
-    warn "Ejecuta 'jetbrains-toolbox' para instalar WebStorm, CLion, etc."
-}
- via npx, no necesita instalación global
+    # Vite se usa via npx; la instalación global es opcional
     # Solo verificamos que npm funcione
-    npm install -g vite
+    npm install -g vite || { error "No se pudo instalar Vite (razón arriba)"; return 1; }
 
     success "Vite instalado globalmente"
     log "Crear proyecto nuevo: npx create-vite@latest mi-proyecto --template react"
@@ -277,7 +331,16 @@ install_matlab() {
         sudo ./install
     )
 
+    # Detectar la release instalada más reciente (R20XXa / R20XXb)
+    MATLAB_DIR=$(ls -d /usr/local/MATLAB/R20* 2>/dev/null | sort | tail -1)
+    if [ -z "$MATLAB_DIR" ]; then
+        error "No se encontró MATLAB en /usr/local/MATLAB"
+        rm -rf "$EXTRACTED"
+        return 1
+    fi
+
     # Crear entrada en el menú de aplicaciones
+    mkdir -p ~/.local/share/applications
     # Se usa cat con heredoc — todo entre EOF es texto literal que se escribe al archivo
     cat > ~/.local/share/applications/matlab.desktop << EOF
 [Desktop Entry]
@@ -286,7 +349,7 @@ Type=Application
 Name=MATLAB
 Comment=Scientific computing environment
 Exec=/usr/local/bin/matlab -desktop
-Icon=/usr/local/MATLAB/R2026a/toolbox/shared/dastudio/resources/MatlabIcon.png
+Icon=$MATLAB_DIR/toolbox/shared/dastudio/resources/MatlabIcon.png
 Terminal=false
 Categories=Development;Science;Mathematics;
 EOF
@@ -325,6 +388,7 @@ show_menu() {
     echo -e "  ${GREEN}5)${NC} Node.js          — Runtime JavaScript (via nvm)"
     echo -e "  ${GREEN}6)${NC} Vite + React     — Scaffolding frontend"
     echo -e "  ${GREEN}7)${NC} MATLAB           — Numerical computing (requiere descarga)"
+    echo -e "  ${GREEN}8)${NC} Extensiones      — Extensiones de VS Code para embebidos"
     echo -e "  ${GREEN}a)${NC} Todo             — Instalar todas las herramientas"
     echo -e "  ${RED}q)${NC} Volver al menú principal\n"
     read -rp "  Selección: " choice
@@ -336,6 +400,7 @@ main() {
 
     if [[ "${1:-}" == "--all" ]]; then
         install_vscode
+        install_vscode_extensions
         install_git
         install_docker
         install_jetbrains
@@ -345,35 +410,40 @@ main() {
         return
     fi
 
-    show_menu
+    # Tras instalar (o fallar) se vuelve a este menú; q regresa al principal
+    while true; do
+        show_menu
 
-    case $choice in
-        1) install_vscode ;;
-        2) install_git ;;
-        3) install_docker ;;
-        4) install_jetbrains ;;
-        5) install_nodejs ;;
-        6) install_vite_react ;;
-        7) install_matlab ;;
-        a)
-            install_vscode
-            install_git
-            install_docker
-            install_jetbrains
-            install_nodejs
-            install_vite_react
-            install_matlab
-            ;;
-        q) exit 0 ;;
-        *)
-            error "Opción no válida: '$choice'"
-            sleep 1
-            main
-            ;;
-    esac
+        case $choice in
+            1) install_vscode ;;
+            2) install_git ;;
+            3) install_docker ;;
+            4) install_jetbrains ;;
+            5) install_nodejs ;;
+            6) install_vite_react ;;
+            7) install_matlab ;;
+            8) install_vscode_extensions ;;
+            a)
+                install_vscode
+                install_vscode_extensions
+                install_git
+                install_docker
+                install_jetbrains
+                install_nodejs
+                install_vite_react
+                install_matlab
+                ;;
+            q) return 0 ;;
+            *)
+                error "Opción no válida: '$choice'"
+                sleep 1
+                continue
+                ;;
+        esac
 
-    echo ""
-    read -rp "  Presiona Enter para continuar..." _
+        echo ""
+        read -rp "  Presiona Enter para volver al menú..." _ || return 0
+    done
 }
 
 main "$@"

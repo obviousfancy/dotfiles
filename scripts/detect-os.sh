@@ -86,6 +86,11 @@ detect_package_manager() {
     fi
 }
 
+# -- Ubuntu y derivadas (Mint, Pop!_OS) vs Debian -----------------------------
+is_ubuntu() {
+    [[ "$OS $OS_FAMILY" == *ubuntu* ]]
+}
+
 # -- Banner de sistema detectado ----------------------------------------------
 print_os_info() {
     echo -e "${BOLD}"

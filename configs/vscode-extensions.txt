@@ -1,0 +1,8 @@
+# Extensiones de VS Code — una por línea (publisher.nombre)
+ms-vscode.cpptools                 # C/C++: autocompletado y depuración
+ms-vscode.cmake-tools              # Configurar y compilar proyectos CMake
+marus25.cortex-debug               # Depurar Cortex-M (STM32, Pico) con OpenOCD/ST-Link
+ms-vscode.vscode-serial-monitor    # Monitor serie
+raspberry-pi.raspberry-pi-pico     # Proyectos Raspberry Pi Pico
+espressif.esp-idf-extension        # ESP-IDF
+platformio.platformio-ide          # PlatformIO

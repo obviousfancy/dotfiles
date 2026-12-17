@@ -29,14 +29,12 @@ install_arm_toolchain() {
 
     case $PKG_MANAGER in
         apt)
-            sudo apt install -y \
-                gcc-arm-none-eabi \
-                binutils-arm-none-eabi \
-                libnewlib-arm-none-eabi \
-                gdb-multiarch \
-                cmake \
-                ninja-build \
-                make
+            sudo apt install -y gdb-multiarch cmake ninja-build make || return 1
+            if use_upstream; then
+                install_arm_gcc_upstream || return 1
+            else
+                sudo apt install -y gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi
+            fi
             ;;
         dnf)
             sudo dnf install -y arm-none-eabi-gcc arm-none-eabi-binutils cmake ninja-build make
@@ -54,6 +52,14 @@ install_arm_toolchain() {
     fi
 }
 
+# Toolchain Arm GNU empaquetado por xPack (incluye newlib y gdb)
+install_arm_gcc_upstream() {
+    local FILE DIR
+    FILE=$(download_github_asset xpack-dev-tools/arm-none-eabi-gcc-xpack 'linux-x64\.tar\.gz$') || return 1
+    DIR=$(install_tarball "$FILE") || return 1
+    sudo ln -sf "$DIR"/*/bin/arm-none-eabi-* "$BIN_DIR/"
+}
+
 # -----------------------------------------------------------------------------
 install_stm32cubeide() {
     section "STM32CubeIDE"
@@ -68,7 +74,7 @@ install_stm32cubeide() {
     rm -rf "$EXTRACTED"
 
     if [ -d "/opt/st" ]; then
-        success "STM32CubeIDE instalado en /opt/stm32cubeide"
+        success "STM32CubeIDE instalado en /opt/st"
     else
         error "No se encontró la instalación después de ejecutar el instalador"
         return 1
@@ -133,7 +139,7 @@ fi
     if command -v gdbus &>/dev/null; then
         gdbus call --session \
             --dest org.gnome.Shell \
-            --object-path /org/gnome/Shell \    
+            --object-path /org/gnome/Shell \
             --method org.gnome.Shell.Eval \
             "Main.overview.hide();" 2>/dev/null || true
     fi
@@ -151,15 +157,48 @@ install_openocd() {
         pacman) sudo pacman -S --noconfirm openocd ;;
     esac
 
-    # Reglas udev para acceso a debuggers sin sudo
-    if [ -f /usr/share/openocd/contrib/60-openocd.rules ]; then
-        sudo cp /usr/share/openocd/contrib/60-openocd.rules /etc/udev/rules.d/
-        sudo udevadm control --reload-rules
-        sudo usermod -aG plugdev "$USER"
+    if ! command -v openocd &>/dev/null; then
+        error "OpenOCD no se instaló (razón arriba)"
+        return 1
     fi
 
+    # El paquete ya trae las reglas udev; solo falta estar en los grupos
+    sudo udevadm control --reload-rules
+    add_hardware_groups
+
     success "OpenOCD instalado"
-   
+}
+
+# -----------------------------------------------------------------------------
+install_debug_tools() {
+    section "Debug y puerto serie"
+
+    case $PKG_MANAGER in
+        apt)
+            sudo apt install -y tio dfu-util pulseview || return 1
+            if use_upstream; then
+                install_stlink_upstream || return 1
+            else
+                sudo apt install -y stlink-tools || return 1
+            fi
+            ;;
+        dnf)    sudo dnf install -y tio stlink dfu-util pulseview || return 1 ;;
+        pacman) sudo pacman -S --noconfirm tio stlink dfu-util pulseview || return 1 ;;
+    esac
+    add_hardware_groups
+
+    success "tio, stlink, dfu-util y PulseView instalados"
+}
+
+# El .deb oficial reemplaza a stlink-tools (traen los mismos archivos)
+install_stlink_upstream() {
+    local FILE
+    FILE=$(download_github_asset stlink-org/stlink '_amd64\.deb$') || return 1
+    if dpkg -s stlink-tools &>/dev/null; then
+        sudo apt remove -y stlink-tools libstlink1 || return 1
+    fi
+    sudo apt install -y "$FILE" || return 1
+    sudo udevadm control --reload-rules
 }
 
 # -----------------------------------------------------------------------------
@@ -169,17 +208,21 @@ install_bat() {
 
     case $PKG_MANAGER in
         apt)
-            sudo apt install -y bat
+            local BAT_BIN=/usr/bin/bat
+            if use_upstream; then
+                local FILE
+                FILE=$(download_github_asset sharkdp/bat '/bat_[0-9.]+_amd64\.deb$') || return 1
+                sudo apt install -y "$FILE" || return 1
+            else
+                sudo apt install -y bat || return 1
+                BAT_BIN=/usr/bin/batcat    # el paquete de la distro usa este nombre
+            fi
 
-            # En Ubuntu el binario se llama batcat — crear symlink para usar como bat
+            # El enlace también corrige uno antiguo que apuntara a batcat
             mkdir -p "$HOME/.local/bin"
-            ln -sf /usr/bin/batcat "$HOME/.local/bin/bat"
-
-            # Agregar ~/.local/bin al PATH si no está ya
-            # grep -q busca silenciosamente — retorna 0 si encuentra, 1 si no
+            ln -sf "$BAT_BIN" "$HOME/.local/bin/bat"
             if ! grep -q 'export PATH="$HOME/.local/bin:$PATH"' "$HOME/.bashrc"; then
                 echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$HOME/.bashrc"
-                log "PATH actualizado en ~/.bashrc"
             fi
             ;;
         dnf)
@@ -254,6 +297,7 @@ show_menu() {
     echo -e "  ${GREEN}3)${NC} OpenOCD          — Debug JTAG/SWD"
     echo -e "  ${GREEN}4)${NC} bat              — cat mejorado con syntax highlighting"
     echo -e "  ${GREEN}5)${NC} Colores terminal — Tema y colores personalizados"
+    echo -e "  ${GREEN}6)${NC} Debug y serie    — tio, stlink-tools, dfu-util, PulseView"
     echo -e "  ${GREEN}a)${NC} Todo             — Instalar todo"
     echo -e "  ${RED}q)${NC} Volver al menú principal\n"
     read -rp "  Selección: " choice
@@ -262,40 +306,53 @@ show_menu() {
 main() {
     check_not_root
 
+    # Usado por update-tools.sh para ejecutar un solo instalador
+    if [[ "${1:-}" == "--run" ]]; then
+        "$2"
+        return
+    fi
+    check_internet
+
     if [[ "${1:-}" == "--all" ]]; then
         install_arm_toolchain
         install_stm32cubeide
         install_openocd
+        install_debug_tools
         install_bat
         configure_terminal_colors
         return
     fi
 
-    show_menu
+    # Tras instalar (o fallar) se vuelve a este menú; q regresa al principal
+    while true; do
+        show_menu
 
-    case $choice in
-        1) install_arm_toolchain ;;
-        2) install_stm32cubeide ;;
-        3) install_openocd ;;
-        4) install_bat ;;
-        5) configure_terminal_colors ;;
-        a)
-            install_arm_toolchain
-            install_stm32cubeide
-            install_openocd
-            install_bat
-            configure_terminal_colors
-            ;;
-        q) exit 0 ;;
-        *)
-            error "Opción no válida: '$choice'"
-            sleep 1
-            main
-            ;;
-    esac
+        case $choice in
+            1) install_arm_toolchain ;;
+            2) install_stm32cubeide ;;
+            3) install_openocd ;;
+            4) install_bat ;;
+            5) configure_terminal_colors ;;
+            6) install_debug_tools ;;
+            a)
+                install_arm_toolchain
+                install_stm32cubeide
+                install_openocd
+                install_debug_tools
+                install_bat
+                configure_terminal_colors
+                ;;
+            q) return 0 ;;
+            *)
+                error "Opción no válida: '$choice'"
+                sleep 1
+                continue
+                ;;
+        esac
 
-    echo ""
-    read -rp "  Presiona Enter para continuar..." _
+        echo ""
+        read -rp "  Presiona Enter para volver al menú..." _ || return 0
+    done
 }
 
 main "$@"

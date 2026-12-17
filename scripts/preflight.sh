@@ -39,7 +39,7 @@ wait_for_file() {
     local DOTS=0
 
     while true; do
-        FOUND=$(find "$SEARCH_DIR" -name "$PATTERN" 2>/dev/null | head -1)
+        FOUND=$(find "$SEARCH_DIR" -name "$PATTERN" 2>/dev/null | sort -V | tail -1)
 
         if [ -n "$FOUND" ]; then
             echo "" >&2
@@ -67,6 +67,7 @@ extract() {
     echo "Extrayendo $(basename "$FILE")..." >&2
     case "$FILE" in
         *.zip)
+            command -v unzip &>/dev/null || $PKG_INSTALL unzip >&2
             unzip -q "$FILE" -d "$TMPDIR"
             ;;
         *.tar.gz)
@@ -102,8 +103,107 @@ extract() {
     echo "$TMPDIR"
 }
 
+# =============================================================================
+# VERSIONES — consultar la última versión publicada antes de instalar
+# =============================================================================
+# Ambas funciones imprimen la versión, o nada si no se pudo consultar
+# (curl muestra la razón del fallo en pantalla).
+
+# En una instalación limpia de Debian curl no viene incluido
+ensure_curl() {
+    command -v curl &>/dev/null || $PKG_INSTALL curl >&2
+}
+
+# Última release estable de un repo de GitHub (ej: nvm-sh/nvm → v0.41.0)
+latest_github_release() {
+    ensure_curl
+    curl -fsSL -m 15 "https://api.github.com/repos/$1/releases/latest" \
+        | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -1
+}
+
+# Último tag estable de KiCad (descarta -rc y las X.99 de desarrollo)
+latest_kicad_version() {
+    ensure_curl
+    curl -fsSL -m 15 "https://gitlab.com/api/v4/projects/kicad%2Fcode%2Fkicad/repository/tags?per_page=100&order_by=version" \
+        | grep -oE '"name":"[0-9]+\.[0-9]+\.[0-9]+"' | cut -d '"' -f4 \
+        | grep -vE '\.99\.' | sort -V | tail -1
+}
+
+# Permisos para usar puerto serie y programadores sin sudo
+add_hardware_groups() {
+    sudo usermod -aG dialout,plugdev "$USER"
+    warn "Cierra sesión una vez para activar los permisos USB/serie"
+}
+
+# =============================================================================
+# BINARIOS OFICIALES — cuando el paquete de la distro va atrasado
+# =============================================================================
+OPT_DIR="/opt/dotfiles"        # aquí quedan los .tar.gz, una carpeta por versión
+BIN_DIR="/usr/local/bin"       # enlaces; tiene prioridad sobre /usr/bin
+
+# Los binarios que se descargan son para PC de 64 bits con apt
+use_upstream() {
+    [ "$PKG_MANAGER" = "apt" ] && [ "$(uname -m)" = "x86_64" ]
+}
+
+# Descarga un archivo de la última release. Uso: <repo> <regex> → imprime la ruta
+# Las descargas quedan en /tmp, que se limpia solo al reiniciar
+download_github_asset() {
+    ensure_curl
+    local URL DIR
+    URL=$(curl -fsSL -m 20 "https://api.github.com/repos/$1/releases/latest" \
+        | grep '"browser_download_url"' | cut -d '"' -f4 | grep -E "$2" | head -1)
+    if [ -z "$URL" ]; then
+        error "No se encontró la descarga de $1"
+        return 1
+    fi
+    DIR=$(mktemp -d -t dotfiles-XXXXXX)
+    chmod 755 "$DIR"           # apt necesita poder leer el .deb
+    log "Descargando $(basename "$URL")..."
+    curl -fL --progress-bar -o "$DIR/$(basename "$URL")" "$URL" || return 1
+    echo "$DIR/$(basename "$URL")"
+}
+
+# Compara el archivo con el SHA256 que publica GitHub. Uso: <repo> <archivo>
+verify_github_asset() {
+    local SUM
+    SUM=$(curl -fsSL -m 20 "https://api.github.com/repos/$1/releases/latest" \
+        | awk -F'"' -v n="$(basename "$2")" \
+            '$2=="name" {cur=$4} $2=="digest" && cur==n {print $4; exit}')
+    if [ -z "$SUM" ]; then
+        error "GitHub no publicó el SHA256 de $(basename "$2")"
+        return 1
+    fi
+    echo "${SUM#sha256:}  $2" | sha256sum -c --status \
+        || { error "El SHA256 no coincide: descarga dañada o alterada"; return 1; }
+    success "SHA256 verificado"
+}
+
+# Extrae en $OPT_DIR/<nombre del archivo> e imprime esa carpeta
+install_tarball() {
+    local DEST TMP
+    DEST="$OPT_DIR/$(basename "$1" .tar.gz)"
+    if [ ! -d "$DEST" ]; then
+        TMP=$(mktemp -d -t dotfiles-XXXXXX)
+        tar -xzf "$1" -C "$TMP" &&
+        chmod 755 "$TMP" &&
+        sudo mkdir -p "$OPT_DIR" &&
+        sudo mv "$TMP" "$DEST" &&
+        sudo chown -R root:root "$DEST" || return 1
+    fi
+    echo "$DEST"
+}
+
+# arduino-cli incluido en Arduino IDE, usando la misma configuración que el IDE
+arduino_cli() {
+    /opt/arduino-ide/resources/app/lib/backend/resources/arduino-cli \
+        --config-file "$HOME/.arduinoIDE/arduino-cli.yaml" "$@"
+}
+
 post_install() {
     section "Post-instalación"
+    # Comando "dotfiles" para revisar y actualizar cuando quieras
+    sudo ln -sfn "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/install.sh" /usr/local/bin/dotfiles
     log "Consolidando permisos de grupo..."
 
     sudo usermod -aG docker    "$USER" 2>/dev/null
@@ -124,6 +224,7 @@ post_install() {
     echo -e "  ${CYAN}docker run hello-world${NC} — verificar Docker"
     echo -e "  ${CYAN}arduino-ide${NC}            — verificar Arduino IDE"
     echo -e "  ${CYAN}kicad${NC}                  — verificar KiCad"
+    echo -e "  ${CYAN}dotfiles check${NC}         — ver si hay actualizaciones"
     echo ""
 }
 # =============================================================================
@@ -152,17 +253,14 @@ preflight_check() {
     echo ""
     echo -e "  ${YELLOW}┌─ Descargas manuales necesarias ──────────────────────┐${NC}"
     echo -e "  ${YELLOW}│${NC}                                                      ${YELLOW}│${NC}"
-    echo -e "  ${YELLOW}│${NC}  ${CYAN}STM32CubeIDE${NC} (.sh)                                 ${YELLOW}│${NC}"
+    echo -e "  ${YELLOW}│${NC}  ${CYAN}STM32CubeIDE${NC} (.zip)                                ${YELLOW}│${NC}"
     echo -e "  ${YELLOW}│${NC}  → st.com/en/development-tools/stm32cubeide.html     ${YELLOW}│${NC}"
     echo -e "  ${YELLOW}│${NC}                                                      ${YELLOW}│${NC}"
     echo -e "  ${YELLOW}│${NC}  ${CYAN}MATLAB${NC} (.zip)                                       ${YELLOW}│${NC}"
     echo -e "  ${YELLOW}│${NC}  → mathworks.com/downloads                           ${YELLOW}│${NC}"
     echo -e "  ${YELLOW}│${NC}                                                      ${YELLOW}│${NC}"
-    echo -e "  ${YELLOW}│${NC}  ${CYAN}Vivado${NC} (.tar.gz)                                    ${YELLOW}│${NC}"
+    echo -e "  ${YELLOW}│${NC}  ${CYAN}Vivado${NC} (.sh)                                        ${YELLOW}│${NC}"
     echo -e "  ${YELLOW}│${NC}  → xilinx.com/support/download.html                 ${YELLOW}│${NC}"
-    echo -e "  ${YELLOW}│${NC}                                                      ${YELLOW}│${NC}"
-    echo -e "  ${YELLOW}│${NC}  ${CYAN}VS Code${NC} (.deb)                                      ${YELLOW}│${NC}"
-    echo -e "  ${YELLOW}│${NC}  → code.visualstudio.com/download                   ${YELLOW}│${NC}"
     echo -e "  ${YELLOW}│${NC}                                                      ${YELLOW}│${NC}"
     echo -e "  ${YELLOW}│${NC}  ${CYAN}JetBrains Toolbox${NC} (.tar.gz)                         ${YELLOW}│${NC}"
     echo -e "  ${YELLOW}│${NC}  → jetbrains.com/toolbox-app                        ${YELLOW}│${NC}"

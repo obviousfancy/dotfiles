@@ -1,0 +1,174 @@
+#!/bin/bash
+# =============================================================================
+# check-updates.sh — Dice qué hay de nuevo, sin instalar nada
+# Solo revisa lo que ya tienes instalado. Uso: dotfiles check
+# =============================================================================
+
+SELF_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+source "$SELF_DIR/preflight.sh"
+source "$SELF_DIR/versions.sh"
+
+UPDATES=0
+
+ok()  { printf "  ${GREEN}✓${NC} %-18s %s\n" "$1" "$2"; }
+new() { printf "  ${YELLOW}↑${NC} %-18s %s ${YELLOW}→${NC} %s\n" "$1" "$2" "$3"; UPDATES=$((UPDATES + 1)); }
+bad() { printf "  ${RED}?${NC} %-18s %s\n" "$1" "no se pudo consultar"; }
+
+# <nombre> <instalada> <última>
+compare() {
+    if [ -z "$3" ]; then bad "$1"
+    elif [ "${2#v}" = "${3#v}" ]; then ok "$1" "$2"
+    else new "$1" "$2" "$3"; fi
+}
+
+# Binarios en /opt/dotfiles enlazados desde /usr/local/bin
+check_tarball() {
+    local LINK="$1" REPO="$2" REGEX="$3" CUR NAME
+    CUR=$(readlink "$LINK") && [[ "$CUR" == "$OPT_DIR"/* ]] || return 0
+    CUR=${CUR#"$OPT_DIR"/}; CUR=${CUR%%/*}
+    NAME=$(curl -fsSL -m 20 "https://api.github.com/repos/$REPO/releases/latest" \
+        | grep '"browser_download_url"' | cut -d '"' -f4 | grep -E "$REGEX" | head -1)
+    [ -n "$NAME" ] && NAME=$(basename "$NAME" .tar.gz)
+    compare "$(basename "$LINK")" "$CUR" "$NAME"
+}
+
+check_deb() {
+    local CUR
+    CUR=$(dpkg-query -W -f='${Version}' "$1" 2>/dev/null) || return 0
+    [ -n "$CUR" ] || return 0
+    local LATEST
+    LATEST=$(latest_github_release "$2")
+    # La revisión de Debian (1.9.0-1) no es parte de la versión del proyecto
+    if [ -n "$LATEST" ] && ! dpkg --compare-versions "$CUR" lt "${LATEST#v}"; then
+        ok "$1" "$CUR"
+    else
+        compare "$1" "$CUR" "$LATEST"
+    fi
+}
+
+check_freecad() {
+    local CUR
+    CUR=$(readlink "$BIN_DIR/freecad") && [[ "$CUR" == "$OPT_DIR"/FreeCAD_* ]] || return 0
+    CUR=${CUR#"$OPT_DIR"/FreeCAD_}; CUR=${CUR%%-*}
+    compare FreeCAD "$CUR" "$(latest_github_release FreeCAD/FreeCAD)"
+}
+
+check_arduino() {
+    local PKG=/opt/arduino-ide/resources/app/package.json
+    [ -f "$PKG" ] || return 0
+    compare "Arduino IDE" "$(grep -m1 '"version"' "$PKG" | cut -d '"' -f4)" \
+        "$(latest_github_release arduino/arduino-ide)"
+}
+
+check_kicad() {
+    local CUR
+    CUR=$(dpkg-query -W -f='${Version}' kicad 2>/dev/null | grep -oE '^[0-9]+\.[0-9]+\.[0-9]+')
+    [ -n "$CUR" ] || return 0
+    compare KiCad "$CUR" "$(latest_kicad_version)"
+}
+
+# SDKs: se instalan una carpeta por versión; cuenta la más nueva que tengas
+check_sdk() {
+    local NAME="$1" GLOB="$2" REPO="$3" CUR
+    CUR=$(ls -d $GLOB 2>/dev/null | sort -V | tail -1)
+    [ -n "$CUR" ] || return 0
+    compare "$NAME" "$(basename "$CUR" | sed -E 's/^(esp-idf|pico-sdk)-//')" "$(latest_github_release "$REPO")"
+}
+
+check_openocd_pico() {
+    [ -f "$BIN_DIR/openocd-pico" ] || return 0
+    local LATEST
+    LATEST=$(latest_github_release raspberrypi/pico-sdk-tools)
+    if [ -z "$LATEST" ]; then bad openocd-pico
+    elif grep -qF "openocd-pico-$LATEST/" "$BIN_DIR/openocd-pico"; then ok openocd-pico "$LATEST"
+    else new openocd-pico "anterior" "$LATEST"; fi
+}
+
+# El propio repo de dotfiles: ¿hay commits nuevos en el remoto?
+check_self() {
+    local DIR N
+    DIR="$(cd "$SELF_DIR/.." && pwd)"
+    git -C "$DIR" rev-parse --git-dir &>/dev/null || return 0
+    git -C "$DIR" fetch --quiet 2>/dev/null || { bad dotfiles; return; }
+    N=$(git -C "$DIR" rev-list --count 'HEAD..@{u}' 2>/dev/null) || return 0
+    if [ "$N" -gt 0 ]; then
+        new dotfiles "$(git -C "$DIR" rev-parse --short HEAD)" "$N commits nuevos"
+    else
+        ok dotfiles "$(git -C "$DIR" rev-parse --short HEAD)"
+    fi
+}
+
+check_system() {
+    local N
+    N=$(apt list --upgradable 2>/dev/null | grep -c upgradable)
+    if [ "$N" -gt 0 ]; then
+        printf "  ${YELLOW}↑${NC} %-18s %s paquetes pendientes\n" "apt" "$N"
+        UPDATES=$((UPDATES + 1))
+    else
+        ok apt "al día (según la última 'apt update')"
+    fi
+    if command -v flatpak &>/dev/null; then
+        N=$(flatpak remote-ls --updates 2>/dev/null | wc -l)
+        if [ "$N" -gt 0 ]; then
+            printf "  ${YELLOW}↑${NC} %-18s %s pendientes\n" "flatpak" "$N"
+            UPDATES=$((UPDATES + 1))
+        else
+            ok flatpak "al día"
+        fi
+    fi
+}
+
+# Nombres que acepta "dotfiles check <nombre>". Devuelve 2 si no se puede verificar
+run_check() {
+    case "$1" in
+        dotfiles|self) check_self ;;
+        system)        [ "$PKG_MANAGER" = "apt" ] && check_system ;;
+        kicad)         check_kicad ;;
+        freecad)       check_freecad ;;
+        arm-gcc)       check_tarball "$BIN_DIR/arm-none-eabi-gcc" xpack-dev-tools/arm-none-eabi-gcc-xpack 'linux-x64\.tar\.gz$' ;;
+        picotool)      check_tarball "$BIN_DIR/picotool" raspberrypi/pico-sdk-tools 'picotool-[0-9.]+-x86_64-lin\.tar\.gz$' ;;
+        stlink)        check_deb stlink stlink-org/stlink ;;
+        bat)           check_deb bat sharkdp/bat ;;
+        arduino)       check_arduino ;;
+        openocd-pico)  check_openocd_pico ;;
+        esp-idf)       check_sdk "ESP-IDF" "$HOME/esp/esp-idf-v*" espressif/esp-idf ;;
+        pico-sdk)      check_sdk "Pico SDK" "$HOME/pico/pico-sdk-*" raspberrypi/pico-sdk ;;
+        *)             return 2 ;;
+    esac
+    return 0
+}
+
+main() {
+    check_not_root
+    check_internet
+    ensure_curl
+
+    local T
+    if [ $# -gt 0 ]; then
+        # Una o varias herramientas: dotfiles check freecad
+        for T in "$@"; do
+            run_check "$T"
+            if [ $? -eq 2 ]; then
+                warn "'$T' no tiene verificación individual"
+                exit 2
+            fi
+        done
+    else
+        section "Versiones instaladas vs. últimas publicadas"
+        for T in dotfiles system kicad freecad arm-gcc picotool stlink bat arduino openocd-pico esp-idf pico-sdk; do
+            # Las descargas de /opt solo existen en PC de 64 bits con apt
+            case $T in freecad|arm-gcc|picotool|stlink|bat|arduino|openocd-pico) use_upstream || continue ;; esac
+            run_check "$T"
+        done
+    fi
+
+    echo ""
+    if [ "$UPDATES" -eq 0 ]; then
+        success "Todo está al día"
+    else
+        warn "$UPDATES con novedades. Para actualizar: dotfiles update"
+        exit 10        # como apt-check: 10 = hay actualizaciones
+    fi
+}
+
+main "$@"
