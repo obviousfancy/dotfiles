@@ -9,11 +9,11 @@
 # =============================================================================
 
 # Orden en que se revisan / actualizan
-TOOLS_CHECK="dotfiles system kicad octave freecad solidcraft unityhub unity-cli diversion godot blender krita tiled ldtk steam unreal arm-gcc picotool stlink bat arduino openocd-pico esp-idf pico-sdk"
-TOOLS_UPDATE="system node platformio latex octave arm-gcc picotool stlink bat arduino freecad solidcraft openocd-pico unityhub unity-cli diversion godot blender krita tiled ldtk steam esp-idf pico-sdk vscode arduino-boards"
+TOOLS_CHECK="dotfiles system kicad octave freecad solidcraft unityhub unity-cli diversion godot godot-templates blender krita tiled ldtk dotnet git-lfs pixelorama blockbench material-maker meshlab defold renpy steam unreal arm-gcc picotool stlink bat arduino openocd-pico esp-idf pico-sdk"
+TOOLS_UPDATE="system node platformio latex octave arm-gcc picotool stlink bat arduino freecad solidcraft openocd-pico unityhub unity-cli diversion godot godot-templates blender krita tiled ldtk dotnet git-lfs pixelorama blockbench material-maker meshlab defold renpy steam esp-idf pico-sdk vscode arduino-boards"
 
 # Binarios en /opt que solo se gestionan en PC de 64 bits con apt
-TOOLS_UPSTREAM=" arm-gcc picotool stlink bat arduino freecad openocd-pico diversion godot blender krita tiled ldtk "
+TOOLS_UPSTREAM=" arm-gcc picotool stlink bat arduino freecad openocd-pico diversion godot godot-templates blender krita tiled ldtk dotnet git-lfs pixelorama blockbench material-maker meshlab defold renpy "
 
 # ¿El nombre $2 está en la lista $1? (alias: self = dotfiles, kicad se actualiza con system)
 tool_in() { [[ " $1 " == *" $2 "* ]]; }

@@ -393,6 +393,68 @@ latest_blender() {
         | sed -E 's/^blender-([0-9.]+)-linux.*/\1/'
 }
 
+latest_pixelorama()    { latest_github_release Orama-Interactive/Pixelorama | sed 's/^v//'; }
+latest_blockbench()    { latest_github_release JannisX11/blockbench | sed 's/^v//'; }
+latest_material_maker() { latest_github_release RodZill4/material-maker; }
+latest_meshlab()       { latest_github_release cnr-isti-vclab/meshlab | sed 's/^MeshLab-//'; }
+latest_defold()        { latest_github_release defold/defold; }
+latest_renpy()         { latest_github_release renpy/renpy | sed -E 's/^([0-9]+\.[0-9]+\.[0-9]+).*/\1/'; }
+latest_gitlfs()        { latest_github_release git-lfs/git-lfs | sed 's/^v//'; }
+
+# .NET SDK: la última LTS activa según los metadatos oficiales de Microsoft.
+# Imprime "versión URL SHA512" (Microsoft publica el SHA512 de cada archivo)
+dotnet_latest() {
+    python3 -I - << 'PY' 2>/dev/null
+import json, urllib.request as u
+g = lambda x: json.load(u.urlopen(x, timeout=20))
+idx = g("https://builds.dotnet.microsoft.com/dotnet/release-metadata/releases-index.json")["releases-index"]
+ch = [c for c in idx if c["release-type"] == "lts" and c["support-phase"] == "active"]
+ch.sort(key=lambda c: [int(x) for x in c["channel-version"].split(".")])
+sdk = g(ch[-1]["releases.json"])["releases"][0]["sdk"]
+f = [x for x in sdk["files"] if x["name"] == "dotnet-sdk-linux-x64.tar.gz"][0]
+print(sdk["version"], f["url"], f["hash"])
+PY
+}
+latest_dotnet() { dotnet_latest | cut -d' ' -f1; }
+
+# Descarga un asset de GitHub, verifica su SHA256, lo extrae (zip, tar.gz o tar.bz2) en
+# $OPT_DIR/<PREFIJO><VERSIÓN> y crea el lanzador en $BIN_DIR. Quita las versiones viejas.
+# Uso: install_opt_archive REPO REGEX_ASSET COMANDO BINARIO_RELATIVO ETIQUETA CATEGORIAS PREFIJO VERSION
+install_opt_archive() {
+    local REPO="$1" REGEX="$2" CMD="$3" BINREL="$4" LABEL="$5" CATS="$6" PREFIX="$7" VER="$8"
+    local FILE DEST WORK TOP OLD
+    [ -n "$VER" ] || { error "No se pudo consultar la última versión de $LABEL"; return 1; }
+    FILE=$(TMPDIR=/var/tmp download_github_asset "$REPO" "$REGEX") &&
+    verify_github_asset "$REPO" "$FILE" || { error "$LABEL no se instaló (razón arriba)"; return 1; }
+    DEST="$OPT_DIR/$PREFIX$VER"
+    if [ ! -d "$DEST" ]; then
+        WORK=$(mktemp -d -p /var/tmp dotfiles-XXXXXX) || return 1
+        case "$FILE" in
+            *.zip)     command -v unzip &>/dev/null || $PKG_INSTALL unzip
+                       unzip -q "$FILE" -d "$WORK" ;;
+            *.tar.bz2) tar -xjf "$FILE" -C "$WORK" ;;
+            *)         tar -xzf "$FILE" -C "$WORK" ;;
+        esac || { error "No se pudo extraer $LABEL"; return 1; }
+        # Si el archivo trae una sola carpeta, esa es la raíz de la instalación
+        TOP=$(find "$WORK" -mindepth 1 -maxdepth 1)
+        [ "$(wc -l <<< "$TOP")" -eq 1 ] && [ -d "$TOP" ] || TOP="$WORK"
+        chmod 755 "$TOP" &&
+        sudo mkdir -p "$OPT_DIR" &&
+        sudo mv "$TOP" "$DEST" || { error "No se pudo mover $LABEL a $OPT_DIR"; return 1; }
+        rm -rf "$WORK"
+    fi
+    sudo chown -R root:root "$DEST" && sudo chmod -R a+rX "$DEST" &&
+    sudo chmod 755 "$DEST/$BINREL" &&
+    sudo rm -f "$BIN_DIR/$CMD" &&
+    printf '#!/bin/bash\nexec "%s" "$@"\n' "$DEST/$BINREL" | sudo tee "$BIN_DIR/$CMD" >/dev/null &&
+    sudo chmod 755 "$BIN_DIR/$CMD" || return 1
+    for OLD in "$OPT_DIR/$PREFIX"*; do
+        if [ -e "$OLD" ] && [ "$OLD" != "$DEST" ]; then sudo rm -rf "$OLD"; fi
+    done
+    [ -z "$CATS" ] || write_desktop "$CMD" "$LABEL" "$CATS"
+    rm -rf "$(dirname "$FILE")"
+}
+
 # arduino-cli incluido en Arduino IDE, usando la misma configuración que el IDE
 arduino_cli() {
     /opt/arduino-ide/resources/app/lib/backend/resources/arduino-cli \

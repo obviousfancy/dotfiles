@@ -275,6 +275,24 @@ update_opt() {
 update_godot()   { update_opt Godot   godot   's/^Godot_v(.*)_linux.*/\1/' latest_godot   install_godot; }
 update_blender() { update_opt Blender blender 's/^blender-([0-9.]+)-.*/\1/' latest_blender install_blender; }
 update_krita()   { update_opt Krita   krita   's/^krita-([0-9.]+)-.*/\1/'   latest_krita   install_krita; }
+update_godot_templates() {
+    [ -d "$HOME/.local/share/godot/export_templates" ] || return 0
+    section "Plantillas de Godot"
+    local CUR LATEST
+    CUR=$(ls "$HOME/.local/share/godot/export_templates" | sort -V | tail -1)
+    LATEST=$(latest_godot)
+    if [ -z "$LATEST" ]; then FAILED+=("Plantillas de Godot")
+    elif [ "${CUR/.stable/-stable}" = "$LATEST" ]; then success "Ya están al día ($LATEST)"
+    else run_installer gamedev-tools.sh install_godot_templates || FAILED+=("Plantillas de Godot"); fi
+}
+update_dotnet()      { update_opt ".NET SDK"     dotnet         's/^dotnet-//'             latest_dotnet         install_dotnet; }
+update_git_lfs()     { update_opt "Git LFS"      git-lfs        's/^git-lfs-//'            latest_gitlfs         install_gitlfs; }
+update_pixelorama()  { update_opt Pixelorama     pixelorama     's/^pixelorama-//'         latest_pixelorama     install_pixelorama; }
+update_blockbench()  { update_opt Blockbench     blockbench     's/^Blockbench_//'         latest_blockbench     install_blockbench; }
+update_material_maker() { update_opt "Material Maker" material-maker 's/^material-maker-//' latest_material_maker install_material_maker; }
+update_meshlab()     { update_opt MeshLab        meshlab        's/^MeshLab([0-9.]+)-.*/\1/' latest_meshlab     install_meshlab; }
+update_defold()      { update_opt Defold         defold         's/^defold-//'             latest_defold         install_defold; }
+update_renpy()       { update_opt "Ren'Py"       renpy          's/^renpy-//'              latest_renpy          install_renpy; }
 update_tiled()   { update_opt Tiled   tiled   's/^Tiled-([0-9.]+)_.*/\1/'   latest_tiled   install_tiled; }
 update_ldtk()    { update_opt LDtk    ldtk    's/^LDtk-//'                  latest_ldtk    install_ldtk; }
 

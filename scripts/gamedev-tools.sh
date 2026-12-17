@@ -409,7 +409,17 @@ show_menu() {
     echo -e "  ${GREEN}11)${NC} Unreal Engine     — Compilar desde el código fuente (horas, +150 GB)"
     echo -e "  ${GREEN}12)${NC} Diversion Desktop — Control de versiones en la nube para juegos"
     echo -e "  ${GREEN}13)${NC} Unity CLI         — Comando 'unity' para agentes y CI"
-    echo -e "  ${GREEN} a)${NC} Todo              — Las automáticas (1 a 8, 12 y 13)"
+    echo -e "  ${GREEN}14)${NC} Godot plantillas  — Para exportar juegos desde Godot"
+    echo -e "  ${GREEN}15)${NC} .NET SDK          — C# para Godot Mono, Unity y scripts"
+    echo -e "  ${GREEN}16)${NC} Git LFS           — Assets pesados en git"
+    echo -e "  ${GREEN}17)${NC} Pixelorama        — Pixel art libre (alternativa a Aseprite)"
+    echo -e "  ${GREEN}18)${NC} Blockbench        — Modelado low-poly y voxel"
+    echo -e "  ${GREEN}19)${NC} Material Maker    — Texturas procedurales"
+    echo -e "  ${GREEN}20)${NC} MeshLab           — Limpiar y reducir mallas 3D"
+    echo -e "  ${GREEN}21)${NC} Defold            — Motor 2D ligero"
+    echo -e "  ${GREEN}22)${NC} Ren'Py            — Novelas visuales"
+    echo -e "  ${GREEN}23)${NC} LMMS y LÖVE       — Música y juegos 2D en Lua (apt)"
+    echo -e "  ${GREEN} a)${NC} Todo              — Las automáticas (todas menos 9, 10 y 11)"
     echo -e "  ${RED} q)${NC} Volver al menú principal\n"
     read -rp "  Selección: " choice
 }
@@ -432,6 +442,123 @@ install_unity_cli() {
     log "Si instalas a mano otro agente después:  dotfiles agents   ·   Diagnóstico:  unity doctor"
 }
 
+install_godot_templates() {
+    section "Plantillas de exportación de Godot"
+    use_upstream || { warn "Godot: plantillas → https://godotengine.org/download/linux"; return 1; }
+    command -v unzip &>/dev/null || $PKG_INSTALL unzip
+    local VER FILE WORK DIR
+    VER=$(latest_godot)
+    [ -n "$VER" ] || { error "No se pudo consultar la última versión de Godot"; return 1; }
+    FILE=$(TMPDIR=/var/tmp download_github_asset godotengine/godot 'Godot_v[0-9.]+-stable_export_templates\.tpz$') &&
+    verify_github_asset godotengine/godot "$FILE" \
+        || { error "Las plantillas no se instalaron (razón arriba)"; return 1; }
+    DIR="$HOME/.local/share/godot/export_templates/${VER/-/.}"      # 4.8-stable → 4.8.stable
+    WORK=$(mktemp -d -p /var/tmp dotfiles-XXXXXX) &&
+    unzip -q "$FILE" -d "$WORK" &&
+    mkdir -p "$(dirname "$DIR")" && rm -rf "$DIR" && mv "$WORK/templates" "$DIR" \
+        || { error "No se pudieron instalar las plantillas"; return 1; }
+    rm -rf "$WORK" "$(dirname "$FILE")"
+    success "Plantillas de Godot $VER en $DIR"
+}
+
+# .NET SDK (última LTS): Godot Mono, Unity y scripts en C#. SHA512 oficial de Microsoft
+install_dotnet() {
+    section ".NET SDK"
+    use_upstream || { warn ".NET: https://dotnet.microsoft.com/download"; return 1; }
+    local INFO VER URL SUM FILE DEST OLD
+    INFO=$(dotnet_latest)
+    read -r VER URL SUM <<< "$INFO"
+    [ -n "$VER" ] && [ -n "$SUM" ] || { error "No se pudo consultar la última versión de .NET"; return 1; }
+    DEST="$OPT_DIR/dotnet-$VER"
+    if [ ! -d "$DEST" ]; then
+        FILE=$(mktemp -d -p /var/tmp dotfiles-XXXXXX)/dotnet.tar.gz
+        log "Descargando .NET SDK $VER..."
+        curl -fL --progress-bar -o "$FILE" "$URL" || return 1
+        echo "$SUM  $FILE" | sha512sum -c --status \
+            || { error "El SHA512 no coincide: descarga dañada o alterada"; return 1; }
+        success "SHA512 verificado"
+        sudo mkdir -p "$DEST" && sudo tar -xzf "$FILE" -C "$DEST" &&
+        sudo chown -R root:root "$DEST" && sudo chmod -R a+rX "$DEST" \
+            || { error "No se pudo extraer .NET"; return 1; }
+        rm -rf "$(dirname "$FILE")"
+    fi
+    sudo ln -sfn "$DEST/dotnet" "$BIN_DIR/dotnet" || return 1
+    for OLD in "$OPT_DIR"/dotnet-*; do
+        if [ -e "$OLD" ] && [ "$OLD" != "$DEST" ]; then sudo rm -rf "$OLD"; fi
+    done
+    success ".NET SDK $VER instalado ($(dotnet --version 2>/dev/null))"
+}
+
+install_gitlfs() {
+    section "Git LFS"
+    use_upstream || { warn "Git LFS: https://git-lfs.com"; return 1; }
+    install_opt_archive git-lfs/git-lfs 'git-lfs-linux-amd64-v[0-9.]+\.tar\.gz$' git-lfs git-lfs \
+        "Git LFS" "" "git-lfs-" "$(latest_gitlfs)" || return 1
+    git lfs install >/dev/null && success "Git LFS $(git lfs version | cut -d' ' -f1 | cut -d/ -f2) activado para tu usuario"
+}
+
+install_pixelorama() {
+    section "Pixelorama"
+    use_upstream || { warn "Pixelorama: https://orama-interactive.itch.io/pixelorama"; return 1; }
+    install_opt_archive Orama-Interactive/Pixelorama 'Pixelorama-Linux-64bit\.tar\.gz$' pixelorama \
+        Pixelorama.x86_64 "Pixelorama" "Graphics;" "pixelorama-" "$(latest_pixelorama)" \
+        && success "Pixelorama instalado correctamente"
+}
+
+install_blockbench() {
+    section "Blockbench"
+    use_upstream || { warn "Blockbench: https://www.blockbench.net/downloads"; return 1; }
+    local FILE
+    FILE=$(TMPDIR=/var/tmp download_github_asset JannisX11/blockbench 'Blockbench_[0-9.]+\.AppImage$') &&
+    verify_github_asset JannisX11/blockbench "$FILE" &&
+    install_appimage "$FILE" blockbench "Blockbench" "Graphics;3DGraphics;" "Blockbench_" \
+        || { error "Blockbench no se instaló (razón arriba)"; return 1; }
+    rm -rf "$(dirname "$FILE")"
+    success "Blockbench instalado correctamente"
+}
+
+install_material_maker() {
+    section "Material Maker"
+    use_upstream || { warn "Material Maker: https://www.materialmaker.org"; return 1; }
+    install_opt_archive RodZill4/material-maker 'material_maker_[0-9_]+_linux\.tar\.gz$' material-maker \
+        material_maker.x86_64 "Material Maker" "Graphics;" "material-maker-" "$(latest_material_maker)" \
+        && success "Material Maker instalado correctamente"
+}
+
+install_meshlab() {
+    section "MeshLab"
+    use_upstream || { warn "MeshLab: https://www.meshlab.net/#download"; return 1; }
+    local FILE
+    FILE=$(TMPDIR=/var/tmp download_github_asset cnr-isti-vclab/meshlab 'MeshLab[0-9.]+-linux_x86_64\.AppImage$') &&
+    verify_github_asset cnr-isti-vclab/meshlab "$FILE" &&
+    install_appimage "$FILE" meshlab "MeshLab" "Graphics;3DGraphics;" "MeshLab" \
+        || { error "MeshLab no se instaló (razón arriba)"; return 1; }
+    rm -rf "$(dirname "$FILE")"
+    success "MeshLab instalado correctamente"
+}
+
+install_defold() {
+    section "Defold"
+    use_upstream || { warn "Defold: https://defold.com/download"; return 1; }
+    install_opt_archive defold/defold 'Defold-x86_64-linux\.zip$' defold Defold "Defold" \
+        "Development;IDE;" "defold-" "$(latest_defold)" && success "Defold instalado correctamente"
+}
+
+install_renpy() {
+    section "Ren'Py"
+    use_upstream || { warn "Ren'Py: https://www.renpy.org/latest.html"; return 1; }
+    install_opt_archive renpy/renpy 'renpy-[0-9.]+-sdk\.tar\.bz2$' renpy renpy.sh "Ren'Py" \
+        "Development;IDE;" "renpy-" "$(latest_renpy)" && success "Ren'Py instalado correctamente"
+}
+
+# LMMS (1.2.2) y LÖVE (11.5): las versiones de Debian coinciden con la última estable publicada
+install_lmms_love() {
+    section "LMMS y LÖVE"
+    [ "$PKG_MANAGER" = apt ] || { warn "LMMS y LÖVE: solo implementado para apt"; return 1; }
+    sudo apt install -y lmms love || return 1
+    success "LMMS y LÖVE instalados (se actualizan con 'dotfiles update system')"
+}
+
 install_all_auto() {
     install_unityhub
     install_godot
@@ -443,6 +570,16 @@ install_all_auto() {
     install_arte_audio
     install_diversion
     install_unity_cli
+    install_godot_templates
+    install_dotnet
+    install_gitlfs
+    install_pixelorama
+    install_blockbench
+    install_material_maker
+    install_meshlab
+    install_defold
+    install_renpy
+    install_lmms_love
 }
 
 main() {
@@ -479,6 +616,16 @@ main() {
             11) install_unreal_source ;;
             12) install_diversion ;;
             13) install_unity_cli ;;
+            14) install_godot_templates ;;
+            15) install_dotnet ;;
+            16) install_gitlfs ;;
+            17) install_pixelorama ;;
+            18) install_blockbench ;;
+            19) install_material_maker ;;
+            20) install_meshlab ;;
+            21) install_defold ;;
+            22) install_renpy ;;
+            23) install_lmms_love ;;
             a)  install_all_auto ;;
             q)  return 0 ;;
             *)

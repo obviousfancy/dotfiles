@@ -178,6 +178,20 @@ check_opt() {
 check_godot()   { check_opt Godot   godot   's/^Godot_v(.*)_linux.*/\1/'      latest_godot; }
 check_blender() { check_opt Blender blender 's/^blender-([0-9.]+)-.*/\1/'      latest_blender; }
 check_krita()   { check_opt Krita   krita   's/^krita-([0-9.]+)-.*/\1/'        latest_krita; }
+check_godot_templates() {
+    local CUR
+    CUR=$(ls "$HOME/.local/share/godot/export_templates" 2>/dev/null | sort -V | tail -1)
+    [ -n "$CUR" ] || return 0
+    compare "Plantillas de Godot" "${CUR/.stable/-stable}" "$(latest_godot)"
+}
+check_dotnet()      { check_opt ".NET SDK"     dotnet         's/^dotnet-//'             latest_dotnet; }
+check_git_lfs()     { check_opt "Git LFS"      git-lfs        's/^git-lfs-//'            latest_gitlfs; }
+check_pixelorama()  { check_opt Pixelorama     pixelorama     's/^pixelorama-//'         latest_pixelorama; }
+check_blockbench()  { check_opt Blockbench     blockbench     's/^Blockbench_//'         latest_blockbench; }
+check_material_maker() { check_opt "Material Maker" material-maker 's/^material-maker-//' latest_material_maker; }
+check_meshlab()     { check_opt MeshLab        meshlab        's/^MeshLab([0-9.]+)-.*/\1/' latest_meshlab; }
+check_defold()      { check_opt Defold         defold         's/^defold-//'             latest_defold; }
+check_renpy()       { check_opt "Ren'Py"       renpy          's/^renpy-//'              latest_renpy; }
 check_tiled()   { check_opt Tiled   tiled   's/^Tiled-([0-9.]+)_.*/\1/'        latest_tiled; }
 check_ldtk()    { check_opt LDtk    ldtk    's/^LDtk-//'                       latest_ldtk; }
 
