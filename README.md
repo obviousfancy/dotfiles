@@ -32,6 +32,8 @@ dotfiles/
 │   ├── embedded-tools.sh       # ARM GCC, STM32CubeIDE, debug tools
 │   ├── sdk-tools.sh            # picotool, Pico SDK, ESP-IDF, PlatformIO
 │   ├── gamedev-tools.sh        # Unity Hub
+│   ├── gamedev-tools.sh        # Unity Hub, Godot, Blender, Krita, Tiled, LDtk, Steam
+│   ├── tools.sh                # Registro único de herramientas (check y update)
 │   ├── update-tools.sh         # Actualiza lo instalado (dotfiles update)
 │   ├── check-updates.sh        # Revisa versiones sin instalar (dotfiles check)
 │   └── versions.sh             # Versión de ESP-IDF (latest o fija)
@@ -96,6 +98,20 @@ Nombres válidos: `system node platformio latex vscode arduino-boards arm-gcc pi
 | **OpenOCD** | apt | apt | Debug JTAG/SWD |
 | **Arduino IDE 2** | 2.3.x | AppImage oficial | Boards Arduino/ESP |
 | **Vivado** | — | Manual (AMD) | Requiere cuenta AMD |
+
+### Game Dev
+| Herramienta | Versión | Método | Notas |
+|---|---|---|---|
+| **Unity Hub** | Última estable | Repositorio apt oficial de Unity | Los editores se instalan desde el Hub (cuenta Unity) |
+| **Godot** | Última estable | Zip oficial de GitHub (SHA256 verificado) | Motor 2D/3D open source |
+| **Blender** | Última estable | Tarball de blender.org (SHA256 verificado) | Debian ofrece una versión mayor atrás |
+| **Krita** | Última estable | AppImage de download.kde.org | KDE solo publica firma GPG, no SHA256 |
+| **Tiled** | Última estable | AppImage oficial de GitHub (SHA256 verificado) | Mapas 2D |
+| **LDtk** | Última estable | Zip oficial de GitHub | GitHub no publica su SHA256 |
+| **Steam** | Última estable | `.deb` oficial de Valve (agrega su repo apt) | Se actualiza con `apt upgrade` y solo |
+| **Inkscape, GIMP, Audacity** | Según distro | apt | Se actualizan con `dotfiles update system` |
+| **Unreal Engine** | — | Guía (cuenta de Epic) | Extrae el zip que descargues a `~/UnrealEngine` |
+| **Aseprite** | — | Guía (de pago) | Solo se publica el código fuente |
 
 ### Desarrollo
 | Herramienta | Método | Notas |

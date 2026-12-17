@@ -34,7 +34,7 @@ menu() {
     echo -e "  ${GREEN}2)${NC} 💻 Dev Tools         (VS Code, Docker, Git, JetBrains)"
     echo -e "  ${GREEN}3)${NC} 🔬 Embedded Tools    (ARM GCC, STM32CubeIDE, OpenOCD)"
     echo -e "  ${GREEN}4)${NC} 📦 SDKs              (picotool, Pico SDK, ESP-IDF, PlatformIO)"
-    echo -e "  ${GREEN}5)${NC} 🎮 Game Dev          (Unity Hub)"
+    echo -e "  ${GREEN}5)${NC} 🎮 Game Dev          (Unity, Godot, Blender, Krita, Steam...)"
     echo -e "  ${GREEN}a)${NC} 🚀 Todo              (instalación completa)"
     echo -e "  ${GREEN}u)${NC} 🔄 Actualizar        (solo lo ya instalado)"
     echo -e "  ${RED}q)${NC} Salir\n"

@@ -260,6 +260,31 @@ update_unityhub() {
     sudo apt update && sudo apt install --only-upgrade -y unityhub || FAILED+=("Unity Hub")
 }
 
+# Herramientas en /opt/dotfiles: se reinstala la versión nueva (la anterior se borra)
+# Uso: update_opt <nombre> <comando> <sed de la carpeta> <función de última versión> <instalador>
+update_opt() {
+    local CUR LATEST
+    CUR=$(opt_installed "$2" "$3")
+    [ -n "$CUR" ] || return 0
+    section "$1"
+    LATEST=$($4)
+    if [ -z "$LATEST" ]; then FAILED+=("$1")
+    elif [ "$CUR" = "$LATEST" ]; then success "Ya está al día ($CUR)"
+    else run_installer gamedev-tools.sh "$5" || FAILED+=("$1"); fi
+}
+update_godot()   { update_opt Godot   godot   's/^Godot_v(.*)_linux.*/\1/' latest_godot   install_godot; }
+update_blender() { update_opt Blender blender 's/^blender-([0-9.]+)-.*/\1/' latest_blender install_blender; }
+update_krita()   { update_opt Krita   krita   's/^krita-([0-9.]+)-.*/\1/'   latest_krita   install_krita; }
+update_tiled()   { update_opt Tiled   tiled   's/^Tiled-([0-9.]+)_.*/\1/'   latest_tiled   install_tiled; }
+update_ldtk()    { update_opt LDtk    ldtk    's/^LDtk-//'                  latest_ldtk    install_ldtk; }
+
+# Steam: el .deb de Valve agrega su repositorio; después apt lo mantiene
+update_steam() {
+    dpkg-query -W steam-launcher &>/dev/null || return 0
+    section "Steam"
+    sudo apt update && sudo apt install --only-upgrade -y steam-launcher || FAILED+=("Steam")
+}
+
 update_kicad() { update_system; }      # KiCad se actualiza con los paquetes del sistema
 
 # Nombres válidos para "dotfiles update <nombre>" (los de TOOLS_UPDATE, más kicad)

@@ -156,7 +156,7 @@ version_gt() {
 # Deja el resultado en SC_CUR, SC_APT y SC_GH (vacío = no se pudo saber)
 solidcraft_versions() {
     SC_CUR=$(dpkg-query -W -f='${Version}' solidcraft 2>/dev/null)
-    SC_APT=$(apt-cache policy solidcraft 2>/dev/null | awk '/Candidate:/ {print $2}')
+    SC_APT=$(LC_ALL=C apt-cache policy solidcraft 2>/dev/null | awk '/Candidate:/ {print $2}')
     [ "$SC_APT" = "(none)" ] && SC_APT=""
     SC_GH=$(latest_github_release tangency-labs/solidcraft)
     SC_GH=${SC_GH#v}
@@ -179,8 +179,8 @@ add_hardware_groups() {
 # =============================================================================
 # BINARIOS OFICIALES — cuando el paquete de la distro va atrasado
 # =============================================================================
-OPT_DIR="/opt/dotfiles"        # aquí quedan los .tar.gz, una carpeta por versión
-BIN_DIR="/usr/local/bin"       # enlaces; tiene prioridad sobre /usr/bin
+OPT_DIR="${OPT_DIR:-/opt/dotfiles}"        # aquí quedan los .tar.gz, una carpeta por versión
+BIN_DIR="${BIN_DIR:-/usr/local/bin}"       # enlaces; tiene prioridad sobre /usr/bin
 
 # Los binarios que se descargan son para PC de 64 bits con apt
 use_upstream() {
@@ -233,6 +233,94 @@ install_tarball() {
         sudo chown -R root:root "$DEST" || return 1
     fi
     echo "$DEST"
+}
+
+# Descarga una URL a una carpeta temporal en /var/tmp (/tmp suele estar en RAM)
+# e imprime la ruta. Uso: download_url <url> [nombre de archivo]
+download_url() {
+    ensure_curl
+    local DIR OUT
+    DIR=$(mktemp -d -p /var/tmp dotfiles-XXXXXX) && chmod 755 "$DIR" || return 1
+    OUT="$DIR/${2:-$(basename "$1")}"
+    log "Descargando $(basename "$OUT")..."
+    curl -fL --progress-bar -o "$OUT" "$1" || return 1
+    echo "$OUT"
+}
+
+# Acceso directo en el menú de aplicaciones. Uso: write_desktop <comando> <nombre> <categorías> [icono]
+write_desktop() {
+    mkdir -p ~/.local/share/applications
+    cat > ~/.local/share/applications/$1.desktop << DESK
+[Desktop Entry]
+Type=Application
+Name=$2
+Exec=$BIN_DIR/$1 %F
+Icon=${4:-applications-development}
+Terminal=false
+Categories=$3
+DESK
+    update-desktop-database ~/.local/share/applications 2>/dev/null || true
+}
+
+# Extrae un AppImage en $OPT_DIR (sin FUSE), lo enlaza como comando y borra las
+# versiones anteriores. Uso: install_appimage <archivo> <comando> <nombre> <categorías> <prefijo>
+install_appimage() {
+    local FILE="$1" CMD="$2" LABEL="$3" CATS="$4" PREFIX="$5" DEST WORK ICON OLD
+    DEST="$OPT_DIR/$(basename "$FILE" .AppImage)"
+    if [ ! -d "$DEST" ]; then
+        log "Extrayendo $(basename "$FILE")..."
+        WORK=$(mktemp -d -p /var/tmp dotfiles-XXXXXX) &&
+        chmod +x "$FILE" &&
+        ( cd "$WORK" && "$FILE" --appimage-extract >/dev/null ) &&
+        chmod 755 "$WORK/squashfs-root" &&
+        sudo mkdir -p "$OPT_DIR" &&
+        sudo mv "$WORK/squashfs-root" "$DEST" \
+            || { error "No se pudo extraer $(basename "$FILE")"; return 1; }
+        rm -rf "$WORK"
+    fi
+    # Lanzador en vez de enlace: algunos AppRun calculan su carpeta con dirname $0
+    # y no arrancan si se llaman a través de un enlace simbólico
+    sudo chown -R root:root "$DEST" && sudo chmod -R a+rX "$DEST" &&
+    sudo rm -f "$BIN_DIR/$CMD" &&
+    printf '#!/bin/bash\nexec "%s" "$@"\n' "$DEST/AppRun" | sudo tee "$BIN_DIR/$CMD" >/dev/null &&
+    sudo chmod 755 "$BIN_DIR/$CMD" || return 1
+    for OLD in "$OPT_DIR/$PREFIX"*; do
+        if [ -e "$OLD" ] && [ "$OLD" != "$DEST" ]; then sudo rm -rf "$OLD"; fi
+    done
+    ICON=$(find "$DEST" -maxdepth 1 \( -name '*.svg' -o -name '*.png' \) ! -name 'launch-error*' | head -1)
+    write_desktop "$CMD" "$LABEL" "$CATS" "$ICON"
+}
+
+# Versión instalada de algo enlazado a $OPT_DIR, sacada del nombre de su carpeta.
+# Uso: opt_installed <comando> <expresión sed>   (no imprime nada si no está)
+opt_installed() {
+    local T F="$BIN_DIR/$1"
+    if [ -L "$F" ]; then T=$(readlink "$F")                                   # enlace
+    elif [ -f "$F" ]; then T=$(sed -n 's/^exec "\(.*\)" "\$@"$/\1/p' "$F")    # lanzador
+    fi
+    [[ "$T" == "$OPT_DIR"/* ]] || return 0
+    T=${T#"$OPT_DIR"/}; T=${T%%/*}
+    sed -E "$2" <<< "$T"
+}
+
+# Última versión publicada (imprimen solo el número)
+latest_godot()  { latest_github_release godotengine/godot; }
+latest_tiled()  { latest_github_release mapeditor/tiled | sed 's/^v//'; }
+latest_ldtk()   { latest_github_release deepnight/ldtk | sed 's/^v//'; }
+latest_krita() {
+    ensure_curl
+    curl -fsSL -m 20 https://download.kde.org/stable/krita/ \
+        | grep -oE 'href="[0-9]+\.[0-9]+\.[0-9]+/"' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' \
+        | sort -uV | tail -1
+}
+latest_blender() {
+    ensure_curl
+    local SERIES
+    SERIES=$(curl -fsSL -m 20 https://download.blender.org/release/ \
+        | grep -oE 'Blender[0-9]+\.[0-9]+' | sort -uV | tail -1) || return 1
+    curl -fsSL -m 20 "https://download.blender.org/release/$SERIES/" \
+        | grep -oE 'blender-[0-9]+\.[0-9]+\.[0-9]+-linux-x64\.tar\.xz' | sort -uV | tail -1 \
+        | sed -E 's/^blender-([0-9.]+)-linux.*/\1/'
 }
 
 # arduino-cli incluido en Arduino IDE, usando la misma configuración que el IDE

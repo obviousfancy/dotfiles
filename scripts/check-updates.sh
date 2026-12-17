@@ -135,7 +135,7 @@ check_dotfiles() {
 check_system() {
     [ "$PKG_MANAGER" = "apt" ] || return 0
     local N
-    N=$(apt list --upgradable 2>/dev/null | grep -c upgradable)
+    N=$(LC_ALL=C apt list --upgradable 2>/dev/null | grep -c upgradable)
     if [ "$N" -gt 0 ]; then
         printf "  ${YELLOW}↑${NC} %-18s %s paquetes pendientes\n" "apt" "$N"
         UPDATES=$((UPDATES + 1)); NAMES+=(apt)
@@ -160,12 +160,36 @@ check_bat()      { check_deb bat sharkdp/bat; }
 check_esp_idf()  { check_sdk "ESP-IDF" "$HOME/esp/esp-idf-v*" espressif/esp-idf; }
 check_pico_sdk() { check_sdk "Pico SDK" "$HOME/pico/pico-sdk-*" raspberrypi/pico-sdk; }
 
+# Herramientas en /opt/dotfiles: <nombre> <comando> <sed de la carpeta> <función de última versión>
+check_opt() {
+    local CUR
+    CUR=$(opt_installed "$2" "$3")
+    [ -n "$CUR" ] || return 0
+    compare "$1" "$CUR" "$($4)"
+}
+check_godot()   { check_opt Godot   godot   's/^Godot_v(.*)_linux.*/\1/'      latest_godot; }
+check_blender() { check_opt Blender blender 's/^blender-([0-9.]+)-.*/\1/'      latest_blender; }
+check_krita()   { check_opt Krita   krita   's/^krita-([0-9.]+)-.*/\1/'        latest_krita; }
+check_tiled()   { check_opt Tiled   tiled   's/^Tiled-([0-9.]+)_.*/\1/'        latest_tiled; }
+check_ldtk()    { check_opt LDtk    ldtk    's/^LDtk-//'                       latest_ldtk; }
+
+# Steam se instala con el .deb de Valve, que agrega su repositorio apt
+check_steam() {
+    local CUR APT
+    CUR=$(dpkg-query -W -f='${Version}' steam-launcher 2>/dev/null) || return 0
+    [ -n "$CUR" ] || return 0
+    APT=$(LC_ALL=C apt-cache policy steam-launcher 2>/dev/null | awk '/Candidate:/ {print $2}')
+    if [ -z "$APT" ] || [ "$APT" = "(none)" ]; then bad Steam
+    elif dpkg --compare-versions "$APT" gt "$CUR"; then new Steam "$CUR" "$APT"
+    else ok Steam "$CUR"; fi
+}
+
 # El repositorio apt de Unity es la única fuente: se compara contra su candidato
 check_unityhub() {
     local CUR APT
     CUR=$(dpkg-query -W -f='${Version}' unityhub 2>/dev/null) || return 0
     [ -n "$CUR" ] || return 0
-    APT=$(apt-cache policy unityhub 2>/dev/null | awk '/Candidate:/ {print $2}')
+    APT=$(LC_ALL=C apt-cache policy unityhub 2>/dev/null | awk '/Candidate:/ {print $2}')
     if [ -z "$APT" ] || [ "$APT" = "(none)" ]; then bad "Unity Hub"
     elif version_gt "$APT" "$CUR"; then new "Unity Hub" "$CUR" "$APT"
     else ok "Unity Hub" "$CUR"; fi
