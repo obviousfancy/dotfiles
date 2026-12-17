@@ -99,6 +99,13 @@ check_octave() {
     compare Octave "$CUR" "$(latest_flathub org.octave.Octave)"
 }
 
+check_obs() {
+    local CUR
+    CUR=$(flatpak_version com.obsproject.Studio)
+    [ -n "$CUR" ] || return 0
+    compare "OBS Studio" "$CUR" "$(latest_flathub com.obsproject.Studio)"
+}
+
 check_kicad() {
     local CUR
     CUR=$(dpkg-query -W -f='${Version}' kicad 2>/dev/null | grep -oE '^[0-9]+\.[0-9]+\.[0-9]+')

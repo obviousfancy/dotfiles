@@ -326,6 +326,12 @@ update_octave() {
     sudo flatpak update -y org.octave.Octave || FAILED+=("Octave")
 }
 
+update_obs() {
+    [ -n "$(flatpak_version com.obsproject.Studio)" ] || return 0
+    section "OBS Studio"
+    sudo flatpak update -y com.obsproject.Studio || FAILED+=("OBS Studio")
+}
+
 update_kicad() { update_system; }      # KiCad se actualiza con los paquetes del sistema
 
 # Nombres válidos para "dotfiles update <nombre>" (los de TOOLS_UPDATE, más kicad)

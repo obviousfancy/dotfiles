@@ -419,6 +419,7 @@ show_menu() {
     echo -e "  ${GREEN}21)${NC} Defold            — Motor 2D ligero"
     echo -e "  ${GREEN}22)${NC} Ren'Py            — Novelas visuales"
     echo -e "  ${GREEN}23)${NC} LMMS y LÖVE       — Música y juegos 2D en Lua (apt)"
+    echo -e "  ${GREEN}24)${NC} OBS Studio        — Grabar y transmitir (Flatpak oficial)"
     echo -e "  ${GREEN} a)${NC} Todo              — Las automáticas (todas menos 9, 10 y 11)"
     echo -e "  ${RED} q)${NC} Volver al menú principal\n"
     read -rp "  Selección: " choice
@@ -559,6 +560,20 @@ install_lmms_love() {
     success "LMMS y LÖVE instalados (se actualizan con 'dotfiles update system')"
 }
 
+# OBS Studio: el Flatpak lo mantiene el propio proyecto OBS en Flathub (Debian trae la 30.x;
+# el único .deb de GitHub es para Ubuntu 26.04). Comando "obs"
+install_obs() {
+    section "OBS Studio"
+    command -v flatpak &>/dev/null || $PKG_INSTALL flatpak || return 1
+    sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo &&
+    sudo flatpak install -y flathub com.obsproject.Studio \
+        || { error "OBS no se instaló (razón arriba)"; return 1; }
+    mkdir -p "$HOME/.local/bin"
+    printf '#!/bin/bash\nexec flatpak run com.obsproject.Studio "$@"\n' > "$HOME/.local/bin/obs"
+    chmod 755 "$HOME/.local/bin/obs"
+    success "OBS Studio $(flatpak_version com.obsproject.Studio) instalado"
+}
+
 install_all_auto() {
     install_unityhub
     install_godot
@@ -580,6 +595,7 @@ install_all_auto() {
     install_defold
     install_renpy
     install_lmms_love
+    install_obs
 }
 
 main() {
@@ -626,6 +642,7 @@ main() {
             21) install_defold ;;
             22) install_renpy ;;
             23) install_lmms_love ;;
+            24) install_obs ;;
             a)  install_all_auto ;;
             q)  return 0 ;;
             *)

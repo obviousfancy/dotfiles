@@ -118,6 +118,7 @@ Nombres válidos: `system node platformio latex vscode arduino-boards arm-gcc pi
 | **Defold** | Última estable | Zip oficial (SHA256), incluye su JDK | Motor 2D |
 | **Ren'Py** | Última estable | SDK oficial (SHA256) | Novelas visuales |
 | **LMMS y LÖVE** | apt | La versión de Debian es la última estable publicada | Se actualizan con `dotfiles update system` |
+| **OBS Studio** | Última estable | Flatpak oficial de Flathub (Debian solo trae la 30.x) | Comando `obs`; `dotfiles update obs` |
 | **Godot** | Última estable | Zip oficial de GitHub (SHA256 verificado) | Motor 2D/3D open source |
 | **Blender** | Última estable | Tarball de blender.org (SHA256 verificado) | Debian ofrece una versión mayor atrás |
 | **Krita** | Última estable | AppImage de download.kde.org | KDE solo publica firma GPG, no SHA256 |
