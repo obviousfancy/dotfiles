@@ -107,6 +107,7 @@ Nombres válidos: `system node platformio latex vscode arduino-boards arm-gcc pi
 |---|---|---|---|
 | **Unity Hub** | Última estable | Repositorio apt oficial de Unity | Los editores se instalan desde el Hub (cuenta Unity) |
 | **Diversion Desktop** | Última estable | `.deb` oficial de dl.diversion.dev (verificado contra el ETag del servidor) | No se actualiza solo: `dotfiles update diversion`. Requiere cuenta |
+| **Unity CLI** | Última estable | Script oficial `unity.com/install.sh` → `~/.local/bin/unity` | `dotfiles update unity-cli` (usa `unity self-update`). Para agentes: `unity setup all` |
 | **Godot** | Última estable | Zip oficial de GitHub (SHA256 verificado) | Motor 2D/3D open source |
 | **Blender** | Última estable | Tarball de blender.org (SHA256 verificado) | Debian ofrece una versión mayor atrás |
 | **Krita** | Última estable | AppImage de download.kde.org | KDE solo publica firma GPG, no SHA256 |

@@ -408,9 +408,27 @@ show_menu() {
     echo -e "  ${GREEN}10)${NC} Aseprite          — Guía para compilarlo a mano"
     echo -e "  ${GREEN}11)${NC} Unreal Engine     — Compilar desde el código fuente (horas, +150 GB)"
     echo -e "  ${GREEN}12)${NC} Diversion Desktop — Control de versiones en la nube para juegos"
-    echo -e "  ${GREEN} a)${NC} Todo              — Las automáticas (1 a 8 y 12)"
+    echo -e "  ${GREEN}13)${NC} Unity CLI         — Comando 'unity' para agentes y CI"
+    echo -e "  ${GREEN} a)${NC} Todo              — Las automáticas (1 a 8, 12 y 13)"
     echo -e "  ${RED} q)${NC} Volver al menú principal\n"
     read -rp "  Selección: " choice
+}
+
+# Unity CLI (comando "unity"): binario único en ~/.local/bin, lo instala el script oficial de
+# Unity y se actualiza solo con "unity self-update". Sirve para que agentes CLI manejen Unity
+install_unity_cli() {
+    section "Unity CLI"
+    local TMP
+    TMP=$(mktemp -d) || return 1
+    curl -fsSL https://unity.com/install.sh -o "$TMP/install.sh" \
+        || { error "No se pudo descargar el instalador oficial"; rm -rf "$TMP"; return 1; }
+    bash "$TMP/install.sh"; local RC=$?
+    rm -rf "$TMP"
+    [ $RC -eq 0 ] || { error "El instalador de Unity falló"; return 1; }
+    export PATH="$HOME/.local/bin:$PATH"
+    command -v unity &>/dev/null || { error "unity no quedó en el PATH"; return 1; }
+    success "Unity CLI $(unity --version 2>/dev/null) instalado"
+    log "Conectar agentes (Claude Code, Codex...):  unity setup all   ·   Diagnóstico:  unity doctor"
 }
 
 install_all_auto() {
@@ -423,6 +441,7 @@ install_all_auto() {
     install_steam
     install_arte_audio
     install_diversion
+    install_unity_cli
 }
 
 main() {
@@ -458,6 +477,7 @@ main() {
             10) install_aseprite ;;
             11) install_unreal_source ;;
             12) install_diversion ;;
+            13) install_unity_cli ;;
             a)  install_all_auto ;;
             q)  return 0 ;;
             *)

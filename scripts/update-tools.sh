@@ -285,6 +285,12 @@ update_steam() {
     sudo apt update && sudo apt install --only-upgrade -y steam-launcher || FAILED+=("Steam")
 }
 
+update_unity_cli() {
+    command -v unity &>/dev/null || return 0
+    section "Unity CLI"
+    unity self-update --yes --no-banner || FAILED+=("Unity CLI")
+}
+
 update_diversion() {
     local CUR LATEST
     CUR=$(dpkg-query -W -f='${Version}' diversiondesktop 2>/dev/null) || return 0

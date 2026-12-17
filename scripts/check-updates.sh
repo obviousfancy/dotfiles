@@ -202,6 +202,17 @@ check_diversion() {
     compare "Diversion Desktop" "${CUR%%-*}" "$(latest_diversion)"
 }
 
+# Unity CLI: "unity self-update --check" consulta a Unity (no usa la API de GitHub)
+check_unity_cli() {
+    local OUT CUR LATEST
+    command -v unity &>/dev/null || return 0
+    OUT=$(unity self-update --check --json --no-banner 2>/dev/null)
+    CUR=$(sed -n 's/.*"currentVersion": *"\([^"]*\)".*/\1/p' <<<"$OUT" | head -1)
+    LATEST=$(sed -n 's/.*"latestVersion": *"\([^"]*\)".*/\1/p' <<<"$OUT" | head -1)
+    [ -n "$CUR" ] || { bad "Unity CLI"; return 0; }
+    compare "Unity CLI" "$CUR" "$LATEST"
+}
+
 # Steam se instala con el .deb de Valve, que agrega su repositorio apt
 check_steam() {
     local CUR APT
