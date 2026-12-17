@@ -285,6 +285,17 @@ update_steam() {
     sudo apt update && sudo apt install --only-upgrade -y steam-launcher || FAILED+=("Steam")
 }
 
+update_diversion() {
+    local CUR LATEST
+    CUR=$(dpkg-query -W -f='${Version}' diversiondesktop 2>/dev/null) || return 0
+    [ -n "$CUR" ] || return 0
+    section "Diversion Desktop"
+    LATEST=$(latest_diversion)
+    if [ -z "$LATEST" ]; then FAILED+=("Diversion")
+    elif [ "${CUR%%-*}" = "$LATEST" ]; then success "Ya está al día (${CUR%%-*})"
+    else run_installer gamedev-tools.sh install_diversion || FAILED+=("Diversion"); fi
+}
+
 update_kicad() { update_system; }      # KiCad se actualiza con los paquetes del sistema
 
 # Nombres válidos para "dotfiles update <nombre>" (los de TOOLS_UPDATE, más kicad)

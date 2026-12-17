@@ -85,7 +85,7 @@ dotfiles hw | dev | emb | sdk | game   # Una sección
 El aviso del temporizador usa `notify-send` (`sudo apt install libnotify-bin`). Las versiones se consultan sin la API de GitHub (redirección de `/releases/latest`) y se guardan 1 hora en `~/.cache/dotfiles`.
 
 `check` termina con código 10 si hay novedades (como `apt-check`), útil en scripts.
-Nombres válidos: `system node platformio latex vscode arduino-boards arm-gcc picotool stlink bat arduino freecad solidcraft unityhub godot blender krita tiled ldtk steam unreal openocd-pico esp-idf pico-sdk`.
+Nombres válidos: `system node platformio latex vscode arduino-boards arm-gcc picotool stlink bat arduino freecad solidcraft unityhub diversion godot blender krita tiled ldtk steam unreal openocd-pico esp-idf pico-sdk`.
 
 ---
 
@@ -105,6 +105,7 @@ Nombres válidos: `system node platformio latex vscode arduino-boards arm-gcc pi
 | Herramienta | Versión | Método | Notas |
 |---|---|---|---|
 | **Unity Hub** | Última estable | Repositorio apt oficial de Unity | Los editores se instalan desde el Hub (cuenta Unity) |
+| **Diversion Desktop** | Última estable | `.deb` oficial de dl.diversion.dev (verificado contra el ETag del servidor) | No se actualiza solo: `dotfiles update diversion`. Requiere cuenta |
 | **Godot** | Última estable | Zip oficial de GitHub (SHA256 verificado) | Motor 2D/3D open source |
 | **Blender** | Última estable | Tarball de blender.org (SHA256 verificado) | Debian ofrece una versión mayor atrás |
 | **Krita** | Última estable | AppImage de download.kde.org | KDE solo publica firma GPG, no SHA256 |

@@ -1,7 +1,7 @@
 #!/bin/bash
 # =============================================================================
 # gamedev-tools.sh — Desarrollo de videojuegos
-# Herramientas: Unity Hub, Godot, Blender, Krita, Tiled, LDtk, Steam, Inkscape/GIMP/
+# Herramientas: Unity Hub, Diversion, Godot, Blender, Krita, Tiled, LDtk, Steam, Inkscape/GIMP/
 # Audacity, y guías para Unreal Engine y Aseprite (requieren cuenta o compra)
 #
 # Todo se instala desde la fuente oficial y se actualiza con "dotfiles update <nombre>".
@@ -243,6 +243,40 @@ install_unreal() {
 }
 
 # -----------------------------------------------------------------------------
+# Diversion Desktop: control de versiones en la nube para proyectos de juegos (archivos
+# grandes, Unity y Unreal). .deb oficial: apt resuelve las dependencias. El .deb no se
+# actualiza solo (sí el AppImage); "dotfiles update diversion" baja la versión nueva
+install_diversion() {
+    section "Diversion Desktop"
+    if [ "$PKG_MANAGER" != "apt" ] || ! use_upstream; then
+        warn "Diversion: descarga manual → https://app.diversion.dev/welcome"
+        return 1
+    fi
+
+    local VER FILE ETAG SUM
+    VER=$(latest_diversion)
+    [ -n "$VER" ] || { error "No se pudo consultar la última versión de Diversion"; return 1; }
+    FILE=$(download_url "$DIVERSION_DEB_URL" "Diversion-Desktop-$VER-amd64.deb") \
+        || { error "No se pudo descargar Diversion"; return 1; }
+
+    # El servidor publica el MD5 del archivo como ETag (si no es multiparte): se usa
+    # para detectar descargas dañadas. No es una firma: la autenticidad la da HTTPS
+    ETAG=$(curl -sIL -m 20 "$DIVERSION_DEB_URL" | tr -d '\r"' | sed -n 's/^etag: *//Ip' | head -1)
+    if [[ "$ETAG" =~ ^[0-9a-f]{32}$ ]]; then
+        SUM=$(md5sum "$FILE" | cut -d' ' -f1)
+        [ "$SUM" = "$ETAG" ] || { error "La descarga no coincide con el servidor (dañada)"; return 1; }
+        success "Descarga verificada contra el servidor"
+    else
+        warn "El servidor no publica un hash simple: la integridad la da solo HTTPS"
+    fi
+
+    sudo apt install -y "$FILE" \
+        || { error "Diversion no se instaló (razón arriba)"; return 1; }
+    rm -rf "$(dirname "$FILE")"
+    success "Diversion Desktop $VER instalado. Ábrelo desde el menú y crea tu cuenta"
+}
+
+# -----------------------------------------------------------------------------
 # Unreal Engine compilado desde el código fuente (guía oficial de Epic para Linux:
 # Setup.sh → GenerateProjectFiles.sh → make). El repositorio es privado: hay que
 # vincular tu cuenta de GitHub con tu cuenta de Epic. Tarda horas y ocupa +150 GB
@@ -373,7 +407,8 @@ show_menu() {
     echo -e "  ${GREEN} 9)${NC} Unreal Engine     — Binario oficial (zip de Epic, descarga manual)"
     echo -e "  ${GREEN}10)${NC} Aseprite          — Guía para compilarlo a mano"
     echo -e "  ${GREEN}11)${NC} Unreal Engine     — Compilar desde el código fuente (horas, +150 GB)"
-    echo -e "  ${GREEN} a)${NC} Todo              — Las automáticas (1 a 8)"
+    echo -e "  ${GREEN}12)${NC} Diversion Desktop — Control de versiones en la nube para juegos"
+    echo -e "  ${GREEN} a)${NC} Todo              — Las automáticas (1 a 8 y 12)"
     echo -e "  ${RED} q)${NC} Volver al menú principal\n"
     read -rp "  Selección: " choice
 }
@@ -387,6 +422,7 @@ install_all_auto() {
     install_ldtk
     install_steam
     install_arte_audio
+    install_diversion
 }
 
 main() {
@@ -421,6 +457,7 @@ main() {
             9)  install_unreal ;;
             10) install_aseprite ;;
             11) install_unreal_source ;;
+            12) install_diversion ;;
             a)  install_all_auto ;;
             q)  return 0 ;;
             *)

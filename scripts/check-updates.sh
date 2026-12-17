@@ -186,6 +186,14 @@ check_unreal() {
     return 0
 }
 
+# Diversion Desktop: .deb oficial; no se actualiza solo, hay que bajar el nuevo
+check_diversion() {
+    local CUR
+    CUR=$(dpkg-query -W -f='${Version}' diversiondesktop 2>/dev/null) || return 0
+    [ -n "$CUR" ] || return 0
+    compare "Diversion Desktop" "${CUR%%-*}" "$(latest_diversion)"
+}
+
 # Steam se instala con el .deb de Valve, que agrega su repositorio apt
 check_steam() {
     local CUR APT

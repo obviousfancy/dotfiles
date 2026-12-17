@@ -314,6 +314,15 @@ latest_unreal() {
         | awk -F/ '{print $3}' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+-release$' | sort -V | tail -1
 }
 
+# Diversion Desktop: la URL de descarga responde con un archivo cuyo nombre trae la
+# versión (Diversion-Desktop-0.12.0-amd64.deb), así que se lee de la cabecera, sin bajarlo
+DIVERSION_DEB_URL="https://dl.diversion.dev/linux/deb/x64"
+latest_diversion() {
+    ensure_curl
+    curl -sIL -m 20 "$DIVERSION_DEB_URL" | tr -d '\r' \
+        | sed -n 's/^content-disposition:.*Diversion-Desktop-\([0-9.]*\)-amd64\.deb.*/\1/Ip' | head -1
+}
+
 # Última versión publicada (imprimen solo el número)
 latest_godot()  { latest_github_release godotengine/godot; }
 latest_tiled()  { latest_github_release mapeditor/tiled | sed 's/^v//'; }
