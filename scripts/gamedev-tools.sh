@@ -60,41 +60,47 @@ install_unityhub() {
 # -----------------------------------------------------------------------------
 # Godot: zip oficial de GitHub, un solo ejecutable
 install_godot() {
-    section "Godot"
+    section "Godot (Mono: GDScript y C#)"
     use_upstream || { warn "Godot: descarga manual → https://godotengine.org/download/linux"; return 1; }
-
-    local FILE NAME DEST WORK
-    FILE=$(TMPDIR=/var/tmp download_github_asset godotengine/godot 'Godot_v[0-9.]+-stable_linux\.x86_64\.zip$') &&
-    verify_github_asset godotengine/godot "$FILE" \
-        || { error "Godot no se instaló (razón arriba)"; return 1; }
     command -v unzip &>/dev/null || $PKG_INSTALL unzip
 
-    NAME=$(basename "$FILE" .zip)
+    local FILE NAME DEST WORK TOP BIN ICON OLD
+    FILE=$(TMPDIR=/var/tmp download_github_asset godotengine/godot 'Godot_v[0-9.]+-stable_mono_linux_x86_64\.zip$') &&
+    verify_github_asset godotengine/godot "$FILE" \
+        || { error "Godot no se instaló (razón arriba)"; return 1; }
+
+    NAME=$(basename "$FILE" .zip)                 # Godot_v4.8-stable_mono_linux_x86_64
     DEST="$OPT_DIR/$NAME"
     if [ ! -d "$DEST" ]; then
         WORK=$(mktemp -d -p /var/tmp dotfiles-XXXXXX) &&
         unzip -q "$FILE" -d "$WORK" &&
-        chmod 755 "$WORK" &&
+        TOP="$WORK/$NAME" && [ -d "$TOP" ] &&
+        chmod 755 "$TOP" &&
         sudo mkdir -p "$OPT_DIR" &&
-        sudo mv "$WORK" "$DEST" \
+        sudo mv "$TOP" "$DEST" \
             || { error "No se pudo extraer Godot"; return 1; }
+        rm -rf "$WORK"
     fi
+    BIN=$(basename "$(find "$DEST" -maxdepth 1 -name 'Godot_v*_linux.x86_64' | head -1)")
+    [ -n "$BIN" ] || { error "No se encontró el ejecutable de Godot"; return 1; }
+    # Lanzador (no enlace): GodotSharp se busca junto al ejecutable
     sudo chown -R root:root "$DEST" && sudo chmod -R a+rX "$DEST" &&
-    sudo chmod 755 "$DEST/$NAME" &&
-    sudo ln -sfn "$DEST/$NAME" "$BIN_DIR/godot" || return 1
+    sudo chmod 755 "$DEST/$BIN" &&
+    sudo rm -f "$BIN_DIR/godot" &&
+    printf '#!/bin/bash\nexec "%s" "$@"\n' "$DEST/$BIN" | sudo tee "$BIN_DIR/godot" >/dev/null &&
+    sudo chmod 755 "$BIN_DIR/godot" || return 1
     rm -rf "$(dirname "$FILE")"
 
-    local OLD
     for OLD in "$OPT_DIR"/Godot_v*; do
         if [ -e "$OLD" ] && [ "$OLD" != "$DEST" ]; then sudo rm -rf "$OLD"; fi
     done
     # El zip no trae icono: se baja el oficial del repositorio, en la misma versión
-    local ICON="$HOME/.local/share/icons/hicolor/scalable/apps/godot.svg"
+    ICON="$HOME/.local/share/icons/hicolor/scalable/apps/godot.svg"
     mkdir -p "$(dirname "$ICON")"
     curl -fsSL -m 20 -o "$ICON" "https://raw.githubusercontent.com/godotengine/godot/$(latest_godot)/misc/logo/icon.svg" \
         || { rm -f "$ICON"; ICON=""; warn "No se pudo bajar el icono de Godot"; }
     write_desktop godot "Godot" "Development;IDE;" "$ICON"
-    success "Godot instalado correctamente"
+    success "Godot Mono instalado correctamente (C# requiere el SDK de .NET: opción 15)"
 }
 
 # -----------------------------------------------------------------------------
@@ -414,7 +420,7 @@ show_menu() {
     echo -e "  ${GREEN}11)${NC} Unreal Engine     — Compilar desde el código fuente (horas, +150 GB)"
     echo -e "  ${GREEN}12)${NC} Diversion Desktop — Control de versiones en la nube para juegos"
     echo -e "  ${GREEN}13)${NC} Unity CLI         — Comando 'unity' para agentes y CI"
-    echo -e "  ${GREEN}14)${NC} Godot plantillas  — Para exportar juegos desde Godot"
+    echo -e "  ${GREEN}14)${NC} Godot plantillas  — Plantillas Mono para exportar juegos"
     echo -e "  ${GREEN}15)${NC} .NET SDK          — C# para Godot Mono, Unity y scripts"
     echo -e "  ${GREEN}16)${NC} Git LFS           — Assets pesados en git"
     echo -e "  ${GREEN}17)${NC} Pixelorama        — Pixel art libre (alternativa a Aseprite)"
@@ -449,16 +455,16 @@ install_unity_cli() {
 }
 
 install_godot_templates() {
-    section "Plantillas de exportación de Godot"
+    section "Plantillas de exportación de Godot (Mono)"
     use_upstream || { warn "Godot: plantillas → https://godotengine.org/download/linux"; return 1; }
     command -v unzip &>/dev/null || $PKG_INSTALL unzip
     local VER FILE WORK DIR
     VER=$(latest_godot)
     [ -n "$VER" ] || { error "No se pudo consultar la última versión de Godot"; return 1; }
-    FILE=$(TMPDIR=/var/tmp download_github_asset godotengine/godot 'Godot_v[0-9.]+-stable_export_templates\.tpz$') &&
+    FILE=$(TMPDIR=/var/tmp download_github_asset godotengine/godot 'Godot_v[0-9.]+-stable_mono_export_templates\.tpz$') &&
     verify_github_asset godotengine/godot "$FILE" \
         || { error "Las plantillas no se instalaron (razón arriba)"; return 1; }
-    DIR="$HOME/.local/share/godot/export_templates/${VER/-/.}"      # 4.8-stable → 4.8.stable
+    DIR="$HOME/.local/share/godot/export_templates/${VER/-/.}.mono"   # 4.8-stable → 4.8.stable.mono
     WORK=$(mktemp -d -p /var/tmp dotfiles-XXXXXX) &&
     unzip -q "$FILE" -d "$WORK" &&
     mkdir -p "$(dirname "$DIR")" && rm -rf "$DIR" && mv "$WORK/templates" "$DIR" \

@@ -108,7 +108,7 @@ Nombres válidos: `system node platformio latex vscode arduino-boards arm-gcc pi
 | **Unity Hub** | Última estable | Repositorio apt oficial de Unity | Los editores se instalan desde el Hub (cuenta Unity) |
 | **Diversion Desktop** | Última estable | `.deb` oficial de dl.diversion.dev (verificado contra el ETag del servidor) | No se actualiza solo: `dotfiles update diversion`. Requiere cuenta |
 | **Unity CLI** | Última estable | Script oficial `unity.com/install.sh` → `~/.local/bin/unity` | `dotfiles update unity-cli` (usa `unity self-update`). Para agentes: `unity setup all` |
-| **Plantillas de Godot** | Última estable | `.tpz` oficial de GitHub, SHA256 verificado → `~/.local/share/godot/export_templates` | Necesarias para exportar juegos |
+| **Plantillas de Godot** | Última estable | `.tpz` oficial de GitHub, SHA256 verificado → `~/.local/share/godot/export_templates` | Versión Mono; necesarias para exportar juegos |
 | **.NET SDK** | Última LTS activa | Tarball oficial de Microsoft, SHA512 verificado | `/opt/dotfiles`, comando `dotnet` |
 | **Git LFS** | Última estable | Release oficial (SHA256) | Más nueva que la de apt (3.6) |
 | **Pixelorama** | Última estable | Release de GitHub (SHA256) | Pixel art libre |
@@ -119,7 +119,7 @@ Nombres válidos: `system node platformio latex vscode arduino-boards arm-gcc pi
 | **Ren'Py** | Última estable | SDK oficial (SHA256) | Novelas visuales |
 | **LMMS y LÖVE** | apt | La versión de Debian es la última estable publicada | Se actualizan con `dotfiles update system` |
 | **OBS Studio** | Última estable | Flatpak oficial de Flathub (Debian solo trae la 30.x) | Comando `obs`; `dotfiles update obs` |
-| **Godot** | Última estable | Zip oficial de GitHub (SHA256 verificado) | Motor 2D/3D open source |
+| **Godot (Mono)** | Última estable | Zip oficial de GitHub (SHA256 verificado) | GDScript y C#; `dotfiles update godot` migra una instalación estándar a Mono |
 | **Blender** | Última estable | Tarball de blender.org (SHA256 verificado) | Debian ofrece una versión mayor atrás |
 | **Krita** | Última estable | AppImage de download.kde.org | KDE solo publica firma GPG, no SHA256 |
 | **Tiled** | Última estable | AppImage oficial de GitHub (SHA256 verificado) | Mapas 2D |

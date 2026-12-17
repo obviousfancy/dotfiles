@@ -272,7 +272,16 @@ update_opt() {
     elif [ "$CUR" = "$LATEST" ]; then success "Ya está al día ($CUR)"
     else run_installer gamedev-tools.sh "$5" || FAILED+=("$1"); fi
 }
-update_godot()   { update_opt Godot   godot   's/^Godot_v(.*)_linux.*/\1/' latest_godot   install_godot; }
+update_godot() {
+    # Instalación estándar (sin C#): se cambia a Mono aunque la versión sea la misma
+    if [ -L "$BIN_DIR/godot" ] || grep -q 'Godot_v[0-9.]*-stable_linux' "$BIN_DIR/godot" 2>/dev/null; then
+        section "Godot"
+        log "Godot estándar detectado: cambiando a Godot Mono (GDScript y C#)"
+        run_installer gamedev-tools.sh install_godot || FAILED+=("Godot")
+        return
+    fi
+    update_opt Godot godot 's/^Godot_v([0-9.]+-stable).*/\1/' latest_godot install_godot
+}
 update_blender() { update_opt Blender blender 's/^blender-([0-9.]+)-.*/\1/' latest_blender install_blender; }
 update_krita()   { update_opt Krita   krita   's/^krita-([0-9.]+)-.*/\1/'   latest_krita   install_krita; }
 update_godot_templates() {
@@ -282,7 +291,7 @@ update_godot_templates() {
     CUR=$(ls "$HOME/.local/share/godot/export_templates" | sort -V | tail -1)
     LATEST=$(latest_godot)
     if [ -z "$LATEST" ]; then FAILED+=("Plantillas de Godot")
-    elif [ "${CUR/.stable/-stable}" = "$LATEST" ]; then success "Ya están al día ($LATEST)"
+    elif [ "$(sed 's/\.mono$//; s/\.stable/-stable/' <<< "$CUR")" = "$LATEST" ]; then success "Ya están al día ($LATEST)"
     else run_installer gamedev-tools.sh install_godot_templates || FAILED+=("Plantillas de Godot"); fi
 }
 update_dotnet()      { update_opt ".NET SDK"     dotnet         's/^dotnet-//'             latest_dotnet         install_dotnet; }

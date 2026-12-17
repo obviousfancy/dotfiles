@@ -182,14 +182,14 @@ check_opt() {
     [ -n "$CUR" ] || return 0
     compare "$1" "$CUR" "$($4)"
 }
-check_godot()   { check_opt Godot   godot   's/^Godot_v(.*)_linux.*/\1/'      latest_godot; }
+check_godot()   { check_opt Godot   godot   's/^Godot_v([0-9.]+-stable).*/\1/'      latest_godot; }
 check_blender() { check_opt Blender blender 's/^blender-([0-9.]+)-.*/\1/'      latest_blender; }
 check_krita()   { check_opt Krita   krita   's/^krita-([0-9.]+)-.*/\1/'        latest_krita; }
 check_godot_templates() {
     local CUR
     CUR=$(ls "$HOME/.local/share/godot/export_templates" 2>/dev/null | sort -V | tail -1)
     [ -n "$CUR" ] || return 0
-    compare "Plantillas de Godot" "${CUR/.stable/-stable}" "$(latest_godot)"
+    compare "Plantillas de Godot" "$(sed 's/\.mono$//; s/\.stable/-stable/' <<< "$CUR")" "$(latest_godot)"
 }
 check_dotnet()      { check_opt ".NET SDK"     dotnet         's/^dotnet-//'             latest_dotnet; }
 check_git_lfs()     { check_opt "Git LFS"      git-lfs        's/^git-lfs-//'            latest_gitlfs; }
