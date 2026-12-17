@@ -296,6 +296,12 @@ update_diversion() {
     else run_installer gamedev-tools.sh install_diversion || FAILED+=("Diversion"); fi
 }
 
+update_octave() {
+    [ -n "$(flatpak_version org.octave.Octave)" ] || return 0
+    section "Octave"
+    sudo flatpak update -y org.octave.Octave || FAILED+=("Octave")
+}
+
 update_kicad() { update_system; }      # KiCad se actualiza con los paquetes del sistema
 
 # Nombres válidos para "dotfiles update <nombre>" (los de TOOLS_UPDATE, más kicad)

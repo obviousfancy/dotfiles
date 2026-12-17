@@ -323,6 +323,18 @@ latest_diversion() {
         | sed -n 's/^content-disposition:.*Diversion-Desktop-\([0-9.]*\)-amd64\.deb.*/\1/Ip' | head -1
 }
 
+# Flatpak: versión instalada de una app (vacío si no está). LC_ALL=C: la salida sale traducida
+flatpak_version() {
+    command -v flatpak &>/dev/null || return 0
+    LC_ALL=C flatpak info "$1" 2>/dev/null | awk -F': *' '/^[[:space:]]*Version:/ {print $2; exit}'
+}
+# Última versión publicada en Flathub de una app (ej: org.octave.Octave → 11.3.0)
+latest_flathub() {
+    ensure_curl
+    curl -fsSL -m 20 "https://flathub.org/api/v2/appstream/$1" 2>/dev/null \
+        | grep -o '"releases":\[{[^}]*}' | grep -o '"version":"[^"]*"' | head -1 | cut -d '"' -f4
+}
+
 # Última versión publicada (imprimen solo el número)
 latest_godot()  { latest_github_release godotengine/godot; }
 latest_tiled()  { latest_github_release mapeditor/tiled | sed 's/^v//'; }

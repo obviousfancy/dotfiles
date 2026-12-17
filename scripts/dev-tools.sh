@@ -371,6 +371,24 @@ EOF
 # MENÚ
 # =============================================================================
 
+# GNU Octave: Flatpak verificado por el propio proyecto en Flathub (Debian ofrece la 9.x,
+# la última es la 11.x). "dotfiles update octave" o "flatpak update" lo mantienen al día
+install_octave() {
+    section "GNU Octave"
+    command -v flatpak &>/dev/null || $PKG_INSTALL flatpak || return 1
+    sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo &&
+    sudo flatpak install -y flathub org.octave.Octave \
+        || { error "Octave no se instaló (razón arriba)"; return 1; }
+
+    # Comando "octave" en la terminal (el Flatpak ve tus archivos: --filesystem=host)
+    mkdir -p "$HOME/.local/bin"
+    printf '#!/bin/bash\nexec flatpak run org.octave.Octave "$@"\n' > "$HOME/.local/bin/octave"
+    chmod 755 "$HOME/.local/bin/octave"
+
+    success "Octave $(flatpak_version org.octave.Octave) instalado"
+    log "Terminal sin ventana:  octave --no-gui   ·   Un script:  octave archivo.m"
+}
+
 show_menu() {
     clear
     echo -e "${BOLD}${BLUE}"
@@ -389,6 +407,7 @@ show_menu() {
     echo -e "  ${GREEN}6)${NC} Vite + React     — Scaffolding frontend"
     echo -e "  ${GREEN}7)${NC} MATLAB           — Numerical computing (requiere descarga)"
     echo -e "  ${GREEN}8)${NC} Extensiones      — Extensiones de VS Code para embebidos"
+    echo -e "  ${GREEN}9)${NC} GNU Octave       — Cálculo numérico, alternativa libre a MATLAB"
     echo -e "  ${GREEN}a)${NC} Todo             — Instalar todas las herramientas"
     echo -e "  ${RED}q)${NC} Volver al menú principal\n"
     read -rp "  Selección: " choice
@@ -407,6 +426,7 @@ main() {
         install_nodejs
         install_vite_react
         install_matlab
+        install_octave
         return
     fi
 
@@ -423,6 +443,7 @@ main() {
             6) install_vite_react ;;
             7) install_matlab ;;
             8) install_vscode_extensions ;;
+            9) install_octave ;;
             a)
                 install_vscode
                 install_vscode_extensions
@@ -432,6 +453,7 @@ main() {
                 install_nodejs
                 install_vite_react
                 install_matlab
+                install_octave
                 ;;
             q) return 0 ;;
             *)

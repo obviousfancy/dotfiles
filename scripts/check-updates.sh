@@ -92,9 +92,17 @@ check_arduino() {
         "$(latest_github_release arduino/arduino-ide)"
 }
 
+check_octave() {
+    local CUR
+    CUR=$(flatpak_version org.octave.Octave)
+    [ -n "$CUR" ] || return 0
+    compare Octave "$CUR" "$(latest_flathub org.octave.Octave)"
+}
+
 check_kicad() {
     local CUR
     CUR=$(dpkg-query -W -f='${Version}' kicad 2>/dev/null | grep -oE '^[0-9]+\.[0-9]+\.[0-9]+')
+    [ -n "$CUR" ] || CUR=$(flatpak_version org.kicad.KiCad)      # instalado desde Flathub
     [ -n "$CUR" ] || return 0
     compare KiCad "$CUR" "$(latest_kicad_version)"
 }
