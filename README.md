@@ -83,7 +83,7 @@ dotfiles hw | dev | emb | sdk | game   # Una sección
 El aviso del temporizador usa `notify-send` (`sudo apt install libnotify-bin`). Las versiones se consultan sin la API de GitHub (redirección de `/releases/latest`) y se guardan 1 hora en `~/.cache/dotfiles`.
 
 `check` termina con código 10 si hay novedades (como `apt-check`), útil en scripts.
-Nombres válidos: `system node platformio latex vscode arduino-boards arm-gcc picotool stlink bat arduino freecad solidcraft unityhub godot blender krita tiled ldtk steam openocd-pico esp-idf pico-sdk`.
+Nombres válidos: `system node platformio latex vscode arduino-boards arm-gcc picotool stlink bat arduino freecad solidcraft unityhub godot blender krita tiled ldtk steam unreal openocd-pico esp-idf pico-sdk`.
 
 ---
 
@@ -110,7 +110,8 @@ Nombres válidos: `system node platformio latex vscode arduino-boards arm-gcc pi
 | **LDtk** | Última estable | Zip oficial de GitHub | GitHub no publica su SHA256 |
 | **Steam** | Última estable | `.deb` oficial de Valve (agrega su repo apt) | Se actualiza con `apt upgrade` y solo |
 | **Inkscape, GIMP, Audacity** | Según distro | apt | Se actualizan con `dotfiles update system` |
-| **Unreal Engine** | — | Guía (cuenta de Epic) | Extrae el zip que descargues a `~/UnrealEngine` |
+| **Unreal Engine** (binario) | — | Zip oficial de Epic (descarga manual, cuenta de Epic) | Se extrae en `~/UnrealEngine` |
+| **Unreal Engine** (fuente) | Última etiqueta `-release` | Compilado desde el repo privado de Epic (`Setup.sh` → `GenerateProjectFiles.sh` → `make`) | Requiere vincular GitHub con Epic; horas y +150 GB. `dotfiles check unreal` avisa de versiones nuevas |
 | **Aseprite** | — | Guía (de pago) | Solo se publica el código fuente |
 
 ### Desarrollo

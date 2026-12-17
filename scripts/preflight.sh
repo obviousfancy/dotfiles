@@ -303,6 +303,17 @@ opt_installed() {
     sed -E "$2" <<< "$T"
 }
 
+# Repositorio privado de Epic: solo se ve con la cuenta de GitHub vinculada a Epic
+UNREAL_REPO="git@github.com:EpicGames/UnrealEngine.git"
+UNREAL_ROOT="$HOME/UnrealEngine-src"
+
+# Última etiqueta estable (ej: 5.6.1-release). Vacío si no hay acceso
+latest_unreal() {
+    GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=10" GIT_TERMINAL_PROMPT=0 \
+        git ls-remote --tags --refs "$UNREAL_REPO" 2>/dev/null \
+        | awk -F/ '{print $3}' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+-release$' | sort -V | tail -1
+}
+
 # Última versión publicada (imprimen solo el número)
 latest_godot()  { latest_github_release godotengine/godot; }
 latest_tiled()  { latest_github_release mapeditor/tiled | sed 's/^v//'; }
@@ -310,7 +321,7 @@ latest_ldtk()   { latest_github_release deepnight/ldtk | sed 's/^v//'; }
 latest_krita() {
     ensure_curl
     curl -fsSL -m 20 https://download.kde.org/stable/krita/ \
-        | grep -oE 'href="[0-9]+\.[0-9]+\.[0-9]+/"' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' \
+        | grep -oE 'href="[0-9]+(\.[0-9]+){2,3}/"' | grep -oE '[0-9]+(\.[0-9]+){2,3}' \
         | sort -uV | tail -1
 }
 latest_blender() {

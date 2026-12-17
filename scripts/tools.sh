@@ -9,7 +9,7 @@
 # =============================================================================
 
 # Orden en que se revisan / actualizan
-TOOLS_CHECK="dotfiles system kicad freecad solidcraft unityhub godot blender krita tiled ldtk steam arm-gcc picotool stlink bat arduino openocd-pico esp-idf pico-sdk"
+TOOLS_CHECK="dotfiles system kicad freecad solidcraft unityhub godot blender krita tiled ldtk steam unreal arm-gcc picotool stlink bat arduino openocd-pico esp-idf pico-sdk"
 TOOLS_UPDATE="system node platformio latex arm-gcc picotool stlink bat arduino freecad solidcraft openocd-pico unityhub godot blender krita tiled ldtk steam esp-idf pico-sdk vscode arduino-boards"
 
 # Binarios en /opt que solo se gestionan en PC de 64 bits con apt

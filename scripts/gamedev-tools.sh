@@ -243,6 +243,67 @@ install_unreal() {
 }
 
 # -----------------------------------------------------------------------------
+# Unreal Engine compilado desde el código fuente (guía oficial de Epic para Linux:
+# Setup.sh → GenerateProjectFiles.sh → make). El repositorio es privado: hay que
+# vincular tu cuenta de GitHub con tu cuenta de Epic. Tarda horas y ocupa +150 GB
+install_unreal_source() {
+    section "Unreal Engine (desde el código fuente)"
+    if [ "$PKG_MANAGER" != "apt" ]; then
+        warn "Solo con apt: el Setup.sh de Epic instala dependencias en Ubuntu/Debian"
+        return 1
+    fi
+
+    log "Comprobando acceso al repositorio de Epic..."
+    local TAG ans DEST FREE LAST
+    LAST=$(latest_unreal)
+    if [ -z "$LAST" ]; then
+        error "Sin acceso al repositorio de Epic (o sin llave SSH en GitHub)."
+        echo ""
+        echo -e "  ${CYAN}1.${NC} Entra con tu cuenta de Epic en:  https://www.unrealengine.com/en-US/ue-on-github"
+        echo -e "  ${CYAN}2.${NC} Vincula tu cuenta de GitHub (Connected accounts)"
+        echo -e "  ${CYAN}3.${NC} Acepta la invitación a la organización EpicGames (llega a tu correo de GitHub)"
+        echo -e "  ${CYAN}4.${NC} Comprueba:  ssh -T git@github.com   y vuelve a esta opción"
+        echo ""
+        return 1
+    fi
+    success "Acceso correcto. Última versión estable: $LAST"
+
+    FREE=$(df --output=avail -BG "$HOME" | tail -1 | tr -dc '0-9')
+    if [ "${FREE:-0}" -lt 200 ]; then
+        error "Quedan ${FREE:-0} GB libres en tu HOME; se recomiendan 200 GB o más"
+        return 1
+    fi
+
+    read -rp "  Versión a compilar [$LAST]: " TAG
+    TAG=${TAG:-$LAST}
+    [[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+-release$ ]] || { error "Etiqueta no válida: $TAG"; return 1; }
+
+    DEST="$UNREAL_ROOT/UnrealEngine-$TAG"
+    if [ -x "$DEST/Engine/Binaries/Linux/UnrealEditor" ]; then
+        success "Ya está compilado en $DEST"
+        return 0
+    fi
+
+    warn "Descarga de decenas de GB y compilación de varias horas (${FREE} GB libres)."
+    read -rp "  ¿Continuar? [s/N]: " ans
+    [[ "$ans" =~ ^[sS]$ ]] || { warn "Cancelado"; return 0; }
+
+    mkdir -p "$UNREAL_ROOT" &&
+    { [ -d "$DEST/.git" ] || git clone --depth 1 --branch "$TAG" "$UNREAL_REPO" "$DEST"; } &&
+    ( cd "$DEST" && ./Setup.sh && ./GenerateProjectFiles.sh && make ) \
+        || {
+            error "La compilación se detuvo (razón arriba)"
+            warn "Puedes reanudar sin repetir lo hecho:  cd $DEST && ./Setup.sh && ./GenerateProjectFiles.sh && make"
+            return 1
+        }
+
+    mkdir -p "$HOME/.local/bin"
+    printf '#!/bin/bash\nexec "%s" "$@"\n' "$DEST/Engine/Binaries/Linux/UnrealEditor" > "$HOME/.local/bin/unreal-editor"
+    chmod 755 "$HOME/.local/bin/unreal-editor"
+    success "Unreal Engine $TAG compilado. Ábrelo con:  unreal-editor"
+}
+
+# -----------------------------------------------------------------------------
 # Aseprite: se vende compilado (aseprite.org, itch.io, Steam). Solo publica el código
 # fuente, y compilarlo (Skia, clang, cmake) tarda y rompe seguido: se deja como guía
 install_aseprite() {
@@ -280,8 +341,9 @@ show_menu() {
     echo -e "  ${GREEN} 6)${NC} LDtk              — Editor de niveles 2D"
     echo -e "  ${GREEN} 7)${NC} Steam             — Cliente de Steam"
     echo -e "  ${GREEN} 8)${NC} Inkscape/GIMP/Audacity — Vectores, imagen y audio"
-    echo -e "  ${GREEN} 9)${NC} Unreal Engine     — Guía (requiere cuenta de Epic)"
+    echo -e "  ${GREEN} 9)${NC} Unreal Engine     — Binario oficial (zip de Epic, descarga manual)"
     echo -e "  ${GREEN}10)${NC} Aseprite          — Guía (de pago)"
+    echo -e "  ${GREEN}11)${NC} Unreal Engine     — Compilar desde el código fuente (horas, +150 GB)"
     echo -e "  ${GREEN} a)${NC} Todo              — Las automáticas (1 a 8)"
     echo -e "  ${RED} q)${NC} Volver al menú principal\n"
     read -rp "  Selección: " choice
@@ -308,7 +370,7 @@ main() {
     fi
     check_internet
 
-    # Unreal y Aseprite no entran en "todo": necesitan cuenta o compra
+    # Unreal y Aseprite no entran en "todo": necesitan cuenta, compra u horas de compilación
     if [[ "${1:-}" == "--all" ]]; then
         install_all_auto
         warn "Unreal Engine y Aseprite requieren cuenta o compra: usa 'dotfiles game'"
@@ -329,6 +391,7 @@ main() {
             8)  install_arte_audio ;;
             9)  install_unreal ;;
             10) install_aseprite ;;
+            11) install_unreal_source ;;
             a)  install_all_auto ;;
             q)  return 0 ;;
             *)

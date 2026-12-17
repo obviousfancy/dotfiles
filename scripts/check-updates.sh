@@ -173,6 +173,19 @@ check_krita()   { check_opt Krita   krita   's/^krita-([0-9.]+)-.*/\1/'        l
 check_tiled()   { check_opt Tiled   tiled   's/^Tiled-([0-9.]+)_.*/\1/'        latest_tiled; }
 check_ldtk()    { check_opt LDtk    ldtk    's/^LDtk-//'                       latest_ldtk; }
 
+# Unreal compilado desde el código fuente en ~/UnrealEngine-src/UnrealEngine-<etiqueta>
+check_unreal() {
+    local CUR LATEST
+    CUR=$(ls -d "$UNREAL_ROOT"/UnrealEngine-*-release 2>/dev/null | sort -V | tail -1)
+    [ -n "$CUR" ] || return 0
+    CUR=${CUR##*/UnrealEngine-}
+    LATEST=$(latest_unreal)
+    compare "Unreal Engine" "$CUR" "$LATEST"
+    [ -n "$LATEST" ] && [ "$CUR" != "$LATEST" ] \
+        && warn "      Es una compilación nueva de horas: 'dotfiles game', opción 11"
+    return 0
+}
+
 # Steam se instala con el .deb de Valve, que agrega su repositorio apt
 check_steam() {
     local CUR APT
