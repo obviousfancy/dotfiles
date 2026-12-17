@@ -371,22 +371,26 @@ EOF
 # MENÚ
 # =============================================================================
 
-# GNU Octave: Flatpak verificado por el propio proyecto en Flathub (Debian ofrece la 9.x,
-# la última es la 11.x). "dotfiles update octave" o "flatpak update" lo mantienen al día
+# GNU Octave nativo (apt, 9.x): está en el PATH del sistema, así que agentes CLI,
+# scripts y cron lo ejecutan sin Flatpak. "octave --no-gui", "octave archivo.m"
 install_octave() {
-    section "GNU Octave"
+    section "GNU Octave (nativo)"
+    $PKG_INSTALL octave || { error "Octave no se instaló (razón arriba)"; return 1; }
+    success "Octave $(octave --version | head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+') instalado en $(command -v octave)"
+}
+
+# Última versión (11.x) por Flatpak; comando "octave-latest". Los agentes CLI con sandbox
+# pueden no poder lanzar flatpak: para ellos usa install_octave
+install_octave_flatpak() {
+    section "GNU Octave (última, Flatpak)"
     command -v flatpak &>/dev/null || $PKG_INSTALL flatpak || return 1
     sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo &&
     sudo flatpak install -y flathub org.octave.Octave \
         || { error "Octave no se instaló (razón arriba)"; return 1; }
-
-    # Comando "octave" en la terminal (el Flatpak ve tus archivos: --filesystem=host)
     mkdir -p "$HOME/.local/bin"
-    printf '#!/bin/bash\nexec flatpak run org.octave.Octave "$@"\n' > "$HOME/.local/bin/octave"
-    chmod 755 "$HOME/.local/bin/octave"
-
-    success "Octave $(flatpak_version org.octave.Octave) instalado"
-    log "Terminal sin ventana:  octave --no-gui   ·   Un script:  octave archivo.m"
+    printf '#!/bin/bash\nexec flatpak run org.octave.Octave "$@"\n' > "$HOME/.local/bin/octave-latest"
+    chmod 755 "$HOME/.local/bin/octave-latest"
+    success "Octave $(flatpak_version org.octave.Octave) instalado (comando: octave-latest)"
 }
 
 show_menu() {
@@ -407,7 +411,8 @@ show_menu() {
     echo -e "  ${GREEN}6)${NC} Vite + React     — Scaffolding frontend"
     echo -e "  ${GREEN}7)${NC} MATLAB           — Numerical computing (requiere descarga)"
     echo -e "  ${GREEN}8)${NC} Extensiones      — Extensiones de VS Code para embebidos"
-    echo -e "  ${GREEN}9)${NC} GNU Octave       — Cálculo numérico, alternativa libre a MATLAB"
+    echo -e "  ${GREEN}9)${NC} GNU Octave       — Nativo (apt): lo ven agentes CLI y scripts"
+    echo -e "  ${GREEN}10)${NC} Octave última   — Flatpak 11.x, comando octave-latest"
     echo -e "  ${GREEN}a)${NC} Todo             — Instalar todas las herramientas"
     echo -e "  ${RED}q)${NC} Volver al menú principal\n"
     read -rp "  Selección: " choice
@@ -444,6 +449,7 @@ main() {
             7) install_matlab ;;
             8) install_vscode_extensions ;;
             9) install_octave ;;
+            10) install_octave_flatpak ;;
             a)
                 install_vscode
                 install_vscode_extensions

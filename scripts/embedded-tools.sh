@@ -282,6 +282,57 @@ configure_terminal_colors() {
 # MENÚ
 # =============================================================================
 
+# -----------------------------------------------------------------------------
+# Solo apt: estos paquetes tienen otros nombres en dnf/pacman
+need_apt() {
+    [ "$PKG_MANAGER" = apt ] || { warn "$1: solo implementado para apt"; return 1; }
+}
+
+install_analysis_tools() {
+    section "Análisis de código y simulación"
+    need_apt "Análisis y simulación" || return 1
+    sudo apt install -y cppcheck clang-format clang-tidy doxygen qemu-system-arm || return 1
+    success "cppcheck, clang-format, clang-tidy, doxygen y QEMU (ARM) instalados"
+    log "Simular Cortex-M:  qemu-system-arm -M lm3s6965evb -kernel fw.elf -nographic"
+}
+
+install_fpga_tools() {
+    section "FPGA con herramientas libres"
+    need_apt "FPGA" || return 1
+    sudo apt install -y yosys nextpnr-ice40 nextpnr-ecp5 openfpgaloader verilator ghdl gtkwave iverilog \
+        || return 1
+    add_hardware_groups
+    success "yosys, nextpnr (iCE40/ECP5), openFPGALoader, Verilator, GHDL, GTKWave e Icarus instalados"
+    log "Para Xilinx serie 7 (alternativa a Vivado) mira openXC7: github.com/openXC7"
+}
+
+install_mcu_extras() {
+    section "Serie, logic y programadores extra"
+    need_apt "Serie y MCU" || return 1
+    sudo apt install -y picocom minicom sigrok-cli esptool pipx || return 1
+    pipx ensurepath >/dev/null 2>&1
+    # mpremote (MicroPython) y west (Zephyr) no están en apt: pipx los aísla y actualiza
+    local T
+    for T in mpremote west; do
+        pipx install "$T" 2>&1 | tail -1 || warn "$T no se instaló"
+    done
+    success "picocom, minicom, sigrok-cli, esptool, mpremote y west instalados"
+    log "Actualizar los de pipx:  pipx upgrade-all"
+}
+
+# rustup de Debian solo gestiona; la toolchain estable la baja de static.rust-lang.org
+install_rust_embedded() {
+    section "Rust para embebidos"
+    need_apt "Rust" || return 1
+    sudo apt install -y rustup || return 1
+    rustup default stable || return 1
+    rustup target add thumbv6m-none-eabi thumbv7m-none-eabi thumbv7em-none-eabihf \
+        thumbv8m.main-none-eabihf || return 1
+    success "Rust $(rustc --version | cut -d' ' -f2) con targets Cortex-M (M0/M3/M4F/M33)"
+    log "Para flashear/depurar: cargo install probe-rs-tools --locked  (compila, tarda)"
+}
+
+# -----------------------------------------------------------------------------
 show_menu() {
     clear
     echo -e "${BOLD}${BLUE}"
@@ -298,6 +349,10 @@ show_menu() {
     echo -e "  ${GREEN}4)${NC} bat              — cat mejorado con syntax highlighting"
     echo -e "  ${GREEN}5)${NC} Colores terminal — Tema y colores personalizados"
     echo -e "  ${GREEN}6)${NC} Debug y serie    — tio, stlink-tools, dfu-util, PulseView"
+    echo -e "  ${GREEN}7)${NC} Análisis y sim.  — cppcheck, clang-tidy/format, doxygen, QEMU"
+    echo -e "  ${GREEN}8)${NC} FPGA libre       — yosys, nextpnr, openFPGALoader, Verilator, GHDL"
+    echo -e "  ${GREEN}9)${NC} Serie y MCU      — picocom, sigrok, esptool, mpremote, west"
+    echo -e "  ${GREEN}10)${NC} Rust embebido   — rustup + targets Cortex-M"
     echo -e "  ${GREEN}a)${NC} Todo             — Instalar todo"
     echo -e "  ${RED}q)${NC} Volver al menú principal\n"
     read -rp "  Selección: " choice
@@ -319,6 +374,10 @@ main() {
         install_openocd
         install_debug_tools
         install_bat
+        install_analysis_tools
+        install_fpga_tools
+        install_mcu_extras
+        install_rust_embedded
         configure_terminal_colors
         return
     fi
@@ -334,12 +393,20 @@ main() {
             4) install_bat ;;
             5) configure_terminal_colors ;;
             6) install_debug_tools ;;
+            7) install_analysis_tools ;;
+            8) install_fpga_tools ;;
+            9) install_mcu_extras ;;
+            10) install_rust_embedded ;;
             a)
                 install_arm_toolchain
                 install_stm32cubeide
                 install_openocd
                 install_debug_tools
                 install_bat
+                install_analysis_tools
+                install_fpga_tools
+                install_mcu_extras
+                install_rust_embedded
                 configure_terminal_colors
                 ;;
             q) return 0 ;;

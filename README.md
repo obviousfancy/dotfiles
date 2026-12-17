@@ -97,7 +97,7 @@ Nombres válidos: `system node platformio latex vscode arduino-boards arm-gcc pi
 | **KiCad** | Según distro | PPA oficial (Ubuntu) / Flathub (Debian) | PCB y esquemáticos |
 | **FreeCAD** | Última estable | AppImage oficial de GitHub (SHA256 verificado) | Modelado CAD 3D |
 | **SolidCraft** | Última estable | Repositorio apt oficial | Modelado CAD 3D |
-| **GNU Octave** | Última (11.x) | Flatpak verificado de Flathub (Debian solo ofrece la 9.x) | Comando `octave`; se actualiza con `dotfiles update octave` |
+| **GNU Octave** | apt 9.x (opción 9) o Flatpak 11.x (opción 10) | La nativa está en el PATH del sistema y la ven agentes CLI; la Flatpak se llama `octave-latest` | La Flatpak se actualiza con `dotfiles update octave`; la nativa con `dotfiles update system` |
 | **OpenOCD** | apt | apt | Debug JTAG/SWD |
 | **Arduino IDE 2** | 2.3.x | AppImage oficial | Boards Arduino/ESP |
 | **Vivado** | — | Manual (AMD) | Requiere cuenta AMD |
@@ -136,7 +136,11 @@ Nombres válidos: `system node platformio latex vscode arduino-boards arm-gcc pi
 | **GDB Multiarch** | apt | Debug remoto |
 | **stlink-tools** | apt | CLI para ST-Link |
 | **sigrok / PulseView** | apt | Analizador lógico |
-| **minicom / picocom** | apt | Monitor serie |
+| **minicom / picocom** | apt | Monitor serie (opción 9) |
+| **esptool, mpremote, west** | apt / pipx | Opción 9: ESP32, MicroPython, Zephyr |
+| **cppcheck, clang-tidy/format, doxygen, QEMU ARM** | apt | Opción 7: análisis y simulación |
+| **yosys, nextpnr, openFPGALoader, Verilator, GHDL, GTKWave** | apt | Opción 8: FPGA libre (alternativa a Vivado) |
+| **Rust + targets Cortex-M** | apt (rustup) | Opción 10: toolchain estable de rust-lang.org |
 
 ---
 
