@@ -83,7 +83,7 @@ dotfiles hw | dev | emb | sdk | game   # Una sección
 El aviso del temporizador usa `notify-send` (`sudo apt install libnotify-bin`). Las versiones se consultan sin la API de GitHub (redirección de `/releases/latest`) y se guardan 1 hora en `~/.cache/dotfiles`.
 
 `check` termina con código 10 si hay novedades (como `apt-check`), útil en scripts.
-Nombres válidos: `system node platformio latex vscode arduino-boards arm-gcc picotool stlink bat arduino freecad solidcraft unityhub godot blender krita tiled ldtk steam unreal openocd-pico esp-idf pico-sdk`.
+Nombres válidos: `system node platformio latex vscode arduino-boards arm-gcc picotool stlink bat arduino freecad solidcraft unityhub godot blender krita tiled ldtk steam unreal magicavoxel openocd-pico esp-idf pico-sdk`.
 
 ---
 
@@ -110,9 +110,10 @@ Nombres válidos: `system node platformio latex vscode arduino-boards arm-gcc pi
 | **LDtk** | Última estable | Zip oficial de GitHub | GitHub no publica su SHA256 |
 | **Steam** | Última estable | `.deb` oficial de Valve (agrega su repo apt) | Se actualiza con `apt upgrade` y solo |
 | **Inkscape, GIMP, Audacity** | Según distro | apt | Se actualizan con `dotfiles update system` |
+| **MagicaVoxel** | Última (0.99.7.2) | Zip oficial de GitHub, con Wine (solo existe para Windows/macOS) | Se instala en `~/.local/share/magicavoxel`; las versiones anteriores se conservan |
 | **Unreal Engine** (binario) | — | Zip oficial de Epic (descarga manual, cuenta de Epic) | Se extrae en `~/UnrealEngine` |
 | **Unreal Engine** (fuente) | Última etiqueta `-release` | Compilado desde el repo privado de Epic (`Setup.sh` → `GenerateProjectFiles.sh` → `make`) | Requiere vincular GitHub con Epic; horas y +150 GB. `dotfiles check unreal` avisa de versiones nuevas |
-| **Aseprite** | — | Guía (de pago) | Solo se publica el código fuente |
+| **Aseprite** | — | Guía: comprar el binario o compilar el código fuente (EULA: solo uso personal) | El repo oficial es el mismo programa |
 
 ### Desarrollo
 | Herramienta | Método | Notas |

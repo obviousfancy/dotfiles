@@ -314,6 +314,26 @@ latest_unreal() {
         | awk -F/ '{print $3}' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+-release$' | sort -V | tail -1
 }
 
+# MagicaVoxel: solo publica zip de Windows (se usa con Wine) en GitHub. Las versiones
+# viven en etiquetas distintas, así que se lee la lista de releases
+MV_HOME="$HOME/.local/share/magicavoxel"
+magicavoxel_url() {
+    ensure_curl
+    curl -fsSL -m 20 'https://api.github.com/repos/ephtracy/ephtracy.github.io/releases?per_page=30' \
+        | grep -oE '"browser_download_url": *"[^"]*MagicaVoxel-[0-9.]+-win64\.zip"' | cut -d '"' -f4 \
+        | sort -uV -t- -k2 | tail -1
+}
+latest_magicavoxel() {
+    local U
+    U=$(magicavoxel_url) && [ -n "$U" ] && basename "$U" | sed -E 's/^MagicaVoxel-(.*)-win64\.zip$/\1/'
+}
+# Versión instalada (la carpeta a la que apunta "current"); vacío si no está
+magicavoxel_installed() {
+    local T
+    T=$(readlink "$MV_HOME/current" 2>/dev/null) || return 0
+    sed -E 's/^MagicaVoxel-(.*)-win64$/\1/' <<< "${T##*/}"
+}
+
 # Última versión publicada (imprimen solo el número)
 latest_godot()  { latest_github_release godotengine/godot; }
 latest_tiled()  { latest_github_release mapeditor/tiled | sed 's/^v//'; }
