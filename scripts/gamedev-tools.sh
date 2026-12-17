@@ -106,6 +106,14 @@ install_godot() {
     else
         rm -f "$ICONS/scalable/apps/godot.svg"; ICON=""; warn "No se pudo bajar el icono de Godot"
     fi
+    # Copia en el tema del sistema: la shell de GNOME recarga su caché sin cerrar sesión
+    local SYS="${ICON_SYS_DIR:-/usr/share/icons/hicolor}"
+    if [ "$ICON" = godot ]; then
+        sudo install -Dm644 "$ICONS/scalable/apps/godot.svg" "$SYS/scalable/apps/godot.svg" &&
+        { [ ! -f "$ICONS/256x256/apps/godot.png" ] ||
+          sudo install -Dm644 "$ICONS/256x256/apps/godot.png" "$SYS/256x256/apps/godot.png"; } &&
+        { sudo gtk-update-icon-cache -f -t "$SYS" 2>/dev/null || true; }
+    fi
     write_desktop godot "Godot" "Development;IDE;" "$ICON" "Godot"
     # Godot Mono necesita el SDK de .NET para abrir o crear proyectos C#
     command -v dotnet &>/dev/null || install_dotnet || warn "Sin .NET SDK, Godot Mono no podrá abrir proyectos (opción 15)"
