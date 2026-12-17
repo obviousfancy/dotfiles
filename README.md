@@ -76,6 +76,8 @@ dotfiles self-update      # Actualizar los propios dotfiles (git pull)
 dotfiles check --fresh    # Revisar sin usar la caché de 1 hora
 dotfiles timer on         # Revisión diaria automática, con aviso solo si hay novedades
 dotfiles timer off        # Desactivarla (también: timer status)
+dotfiles help             # Ayuda completa con ejemplos
+dotfiles list             # Nombres de herramientas válidos
 dotfiles all              # Instalar todo
 dotfiles hw | dev | emb | sdk | game   # Una sección
 ```

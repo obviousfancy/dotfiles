@@ -15,6 +15,7 @@ chmod +x "$SCRIPT_DIR/scripts/"*.sh
 
 # Cargar preflight (que a su vez carga detect-os)
 source "$SCRIPT_DIR/scripts/preflight.sh"
+source "$SCRIPT_DIR/scripts/tools.sh"
 
 # Colores ya disponibles via detect-os
 menu() {
@@ -65,19 +66,56 @@ menu() {
   [ "$ran" -eq 1 ]
 }
 
-usage() {
-    cat << HELP
-Uso: dotfiles [comando]
+# Lista los nombres de herramientas registrados (tools.sh), en columnas legibles
+tools_list() {
+    echo -e "${BOLD}Revisar y actualizar${NC} (dotfiles check|update <nombre>):"
+    echo "$TOOLS_UPDATE kicad" | fold -s -w 66 | sed 's/^/    /'
+    local ONLY="" T
+    for T in $TOOLS_CHECK; do tool_in "$TOOLS_UPDATE kicad" "$T" || ONLY="$ONLY $T"; done
+    echo -e "${BOLD}Solo revisar${NC} (se actualizan desde su menú: dotfiles <sección>):"
+    echo "$ONLY" | fold -s -w 66 | sed 's/^ */    /'
+}
 
-  (sin comando)   menú interactivo
-  check [nombre]  ver qué hay de nuevo, sin instalar nada (--fresh: sin caché)
-  update [nombre] actualizar lo ya instalado (todo, o solo una herramienta)
-  self-update     actualizar los propios dotfiles (git pull)
-  timer on|off|status   revisión diaria automática con aviso (sin sudo)
-  hw | dev | emb | sdk | game   abrir el menú de una sección
-  all             instalar todo
-  link            crear el comando "dotfiles" en ~/.local/bin
+usage() {
+    echo -e "${BOLD}${BLUE}dotfiles${NC} — entorno de desarrollo: embedded, hardware y game dev"
+    cat << 'HELP'
+
+USO
+    dotfiles [comando] [opciones]
+
+INSTALAR
+    dotfiles                Menú interactivo
+    dotfiles all            Instalar todo (lo manual espera la descarga en ~/Downloads)
+    dotfiles hw             Hardware: KiCad, FreeCAD, SolidCraft, Arduino, LaTeX, Vivado
+    dotfiles dev            Desarrollo: VS Code, Docker, Git, JetBrains, MATLAB
+    dotfiles emb            Embedded: ARM GCC, STM32CubeIDE, OpenOCD, debug y serie
+    dotfiles sdk            SDKs: picotool, Pico SDK, ESP-IDF, PlatformIO
+    dotfiles game           Game Dev: Unity, Godot, Blender, Krita, Tiled, LDtk, Steam...
+
+REVISAR Y ACTUALIZAR
+    dotfiles check [nombre...]     Compara lo instalado con lo último publicado.
+                                   No instala nada. Termina con código 10 si hay novedades
+        --fresh                    Sin la caché de 1 hora
+        --notify                   Silencioso; avisa con una notificación de escritorio
+    dotfiles update [nombre...]    Actualiza todo lo instalado, o solo lo que indiques
+    dotfiles self-update           Actualiza los propios dotfiles (git pull)
+    dotfiles timer on|off|status   Revisión diaria automática con aviso (sin sudo)
+
+OTROS
+    dotfiles list                  Nombres de herramientas válidos
+    dotfiles link                  Crear el comando "dotfiles" en ~/.local/bin
+    dotfiles help                  Esta ayuda
+
+EJEMPLOS
+    dotfiles check                 ¿Hay algo nuevo?
+    dotfiles check freecad         Solo FreeCAD
+    dotfiles update godot blender  Actualizar esas dos
+    dotfiles timer on              Que avise cada día si hay novedades
+
 HELP
+    tools_list
+    echo ""
+    echo "Más: https://github.com/Obviousfancy/dotfiles"
 }
 
 # Descarga los commits nuevos del repo. Termina con exit: el script que se
@@ -161,11 +199,12 @@ UNIT
 
 # Acepta "dotfiles update freecad" y "./install.sh --update freecad"
 case "${1:-}" in
-    check|update|link|timer|all|hw|dev|emb|sdk|game|help|self-update) set -- "--$1" "${@:2}" ;;
+    check|update|link|timer|all|hw|dev|emb|sdk|game|help|list|self-update) set -- "--$1" "${@:2}" ;;
 esac
 
 case "${1:-}" in
     --help|-h) usage ;;
+    --list) tools_list ;;
     --link) link_dotfiles && success "Listo: ya puedes usar 'dotfiles check' y 'dotfiles update'" ;;
     --timer) timer_cmd "${2:-status}" ;;
     --check) bash "$SCRIPT_DIR/scripts/check-updates.sh" "${@:2}" ;;
@@ -188,7 +227,7 @@ case "${1:-}" in
     --update) bash "$SCRIPT_DIR/scripts/update-tools.sh" "${@:2}" ;;
     -*|[a-z]*)
         error "Comando desconocido: $1"
-        usage
+        echo "  Usa 'dotfiles help' para ver los comandos disponibles." >&2
         exit 1
         ;;
     *)
