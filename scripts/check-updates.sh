@@ -53,6 +53,15 @@ check_freecad() {
     compare FreeCAD "$CUR" "$(latest_github_release FreeCAD/FreeCAD)"
 }
 
+# Compara con lo que ofrece su repositorio (según la última "apt update")
+check_solidcraft() {
+    local CUR NEW
+    CUR=$(dpkg-query -W -f='${Version}' solidcraft 2>/dev/null)
+    [ -n "$CUR" ] || return 0
+    NEW=$(apt-cache policy solidcraft | awk 'NR==3 {print $2}')
+    compare SolidCraft "$CUR" "$NEW"
+}
+
 check_arduino() {
     local PKG=/opt/arduino-ide/resources/app/package.json
     [ -f "$PKG" ] || return 0
@@ -125,6 +134,7 @@ run_check() {
         system)        [ "$PKG_MANAGER" = "apt" ] && check_system ;;
         kicad)         check_kicad ;;
         freecad)       check_freecad ;;
+        solidcraft)    check_solidcraft ;;
         arm-gcc)       check_tarball "$BIN_DIR/arm-none-eabi-gcc" xpack-dev-tools/arm-none-eabi-gcc-xpack 'linux-x64\.tar\.gz$' ;;
         picotool)      check_tarball "$BIN_DIR/picotool" raspberrypi/pico-sdk-tools 'picotool-[0-9.]+-x86_64-lin\.tar\.gz$' ;;
         stlink)        check_deb stlink stlink-org/stlink ;;
@@ -155,7 +165,7 @@ main() {
         done
     else
         section "Versiones instaladas vs. últimas publicadas"
-        for T in dotfiles system kicad freecad arm-gcc picotool stlink bat arduino openocd-pico esp-idf pico-sdk; do
+        for T in dotfiles system kicad freecad solidcraft arm-gcc picotool stlink bat arduino openocd-pico esp-idf pico-sdk; do
             # Las descargas de /opt solo existen en PC de 64 bits con apt
             case $T in freecad|arm-gcc|picotool|stlink|bat|arduino|openocd-pico) use_upstream || continue ;; esac
             run_check "$T"

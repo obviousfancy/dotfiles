@@ -75,7 +75,7 @@ dotfiles hw | dev | emb | sdk   # Una sección
 ```
 
 `check` termina con código 10 si hay novedades (como `apt-check`), útil en scripts.
-Nombres válidos: `system node platformio latex vscode arduino-boards arm-gcc picotool stlink bat arduino freecad openocd-pico esp-idf pico-sdk`.
+Nombres válidos: `system node platformio latex vscode arduino-boards arm-gcc picotool stlink bat arduino freecad solidcraft openocd-pico esp-idf pico-sdk`.
 
 ---
 
@@ -86,6 +86,7 @@ Nombres válidos: `system node platformio latex vscode arduino-boards arm-gcc pi
 |---|---|---|---|
 | **KiCad** | Según distro | PPA oficial (Ubuntu) / Flathub (Debian) | PCB y esquemáticos |
 | **FreeCAD** | Última estable | AppImage oficial de GitHub (SHA256 verificado) | Modelado CAD 3D |
+| **SolidCraft** | Última estable | Repositorio apt oficial | Modelado CAD 3D |
 | **OpenOCD** | apt | apt | Debug JTAG/SWD |
 | **Arduino IDE 2** | 2.3.x | AppImage oficial | Boards Arduino/ESP |
 | **Vivado** | — | Manual (AMD) | Requiere cuenta AMD |

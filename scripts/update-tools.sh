@@ -235,8 +235,14 @@ update_picotool() {
 update_stlink() { update_deb stlink stlink-org/stlink embedded-tools.sh install_stlink_upstream; }
 update_bat()    { update_deb bat sharkdp/bat embedded-tools.sh install_bat; }
 
+update_solidcraft() {
+    dpkg-query -W solidcraft &>/dev/null || return 0
+    section "SolidCraft"
+    sudo apt update && sudo apt install --only-upgrade solidcraft || FAILED+=("SolidCraft")
+}
+
 # Nombres válidos para "dotfiles update <nombre>"
-TARGETS="system node platformio latex vscode arduino-boards arm-gcc picotool stlink bat arduino freecad openocd-pico esp-idf pico-sdk"
+TARGETS="system node platformio latex vscode arduino-boards arm-gcc picotool stlink bat arduino freecad solidcraft openocd-pico esp-idf pico-sdk"
 UPSTREAM_TARGETS=" arm-gcc picotool stlink bat arduino freecad openocd-pico "
 
 run_target() {
@@ -257,6 +263,7 @@ run_target() {
         bat)             update_bat ;;
         arduino)         update_arduino ;;
         freecad)         update_freecad ;;
+        solidcraft)      update_solidcraft ;;
         openocd-pico)    update_openocd_pico ;;
         esp-idf)         update_espidf ;;
         pico-sdk)        update_picosdk ;;

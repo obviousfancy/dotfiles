@@ -30,7 +30,7 @@ menu() {
     print_os_info
 
     echo -e "  Selecciona qué instalar:\n"
-    echo -e "  ${GREEN}1)${NC} 🔧 Hardware Tools   (KiCad, FreeCAD, Arduino, LaTeX, Vivado)"
+    echo -e "  ${GREEN}1)${NC} 🔧 Hardware Tools   (KiCad, FreeCAD, SolidCraft, Arduino, LaTeX, Vivado)"
     echo -e "  ${GREEN}2)${NC} 💻 Dev Tools         (VS Code, Docker, Git, JetBrains)"
     echo -e "  ${GREEN}3)${NC} 🔬 Embedded Tools    (ARM GCC, STM32CubeIDE, OpenOCD)"
     echo -e "  ${GREEN}4)${NC} 📦 SDKs              (picotool, Pico SDK, ESP-IDF, PlatformIO)"

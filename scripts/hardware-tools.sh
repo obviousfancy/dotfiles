@@ -1,7 +1,7 @@
 #!/bin/bash
 # =============================================================================
 # hardware-tools.sh — Herramientas EDA y programación de hardware
-# Herramientas: KiCad, FreeCAD, Arduino IDE, Vivado, LaTeX
+# Herramientas: KiCad, FreeCAD, SolidCraft, Arduino IDE, Vivado, LaTeX
 # =============================================================================
 
 # Importar detección de OS y funciones de log
@@ -335,6 +335,39 @@ EOF
 }
 
 # -----------------------------------------------------------------------------
+# Repositorio apt oficial: después "apt upgrade" lo mantiene al día
+# https://docs.solidcraft.io/guide/getting-started.html#linux-apt-repository
+install_solidcraft() {
+    section "SolidCraft"
+
+    if [ "$PKG_MANAGER" != "apt" ]; then
+        warn "SolidCraft: instalación manual → https://github.com/tangency-labs/solidcraft/releases"
+        return 1
+    fi
+
+    # Huella de la llave que publica la documentación oficial
+    local FINGERPRINT="351DF6E74FC0772042076E3CFD263F95FCB8C01A" KEY
+    sudo apt install -y curl gpg || return 1
+    KEY=$(mktemp -t solidcraft-XXXXXX) &&
+    curl -fsSL https://apt.solidcraft.io/solidcraft.gpg -o "$KEY" \
+        || { error "No se pudo descargar la llave de SolidCraft"; return 1; }
+    if ! gpg --show-keys --with-colons "$KEY" | grep -q "^fpr:.*:$FINGERPRINT:"; then
+        error "La llave no coincide con la huella oficial: no se agregó el repositorio"
+        return 1
+    fi
+
+    sudo gpg --dearmor --yes -o /usr/share/keyrings/solidcraft.gpg "$KEY" &&
+    echo "deb [signed-by=/usr/share/keyrings/solidcraft.gpg] https://apt.solidcraft.io stable main" \
+        | sudo tee /etc/apt/sources.list.d/solidcraft.list >/dev/null &&
+    sudo apt update &&
+    sudo apt install -y solidcraft \
+        || { error "SolidCraft no se instaló (razón arriba)"; return 1; }
+    rm -f "$KEY"
+
+    success "SolidCraft instalado correctamente"
+}
+
+# -----------------------------------------------------------------------------
 install_latex() {
     section "LaTeX (TeX Live)"
     log "Iniciando instalación de LaTeX..."
@@ -425,6 +458,7 @@ show_menu() {
     echo -e "  ${GREEN}4)${NC} Vivado            — FPGA (AMD/Xilinx)"
     echo -e "  ${GREEN}5)${NC} Placas Arduino    — Núcleos ESP32 y Pico"
     echo -e "  ${GREEN}6)${NC} FreeCAD           — Modelado CAD 3D"
+    echo -e "  ${GREEN}7)${NC} SolidCraft        — Modelado CAD 3D (repositorio apt)"
     echo -e "  ${GREEN}a)${NC} Todo              — Instalar todas las herramientas"
     echo -e "  ${RED}q)${NC} Volver al menú principal\n"
     read -rp "  Selección: " choice
@@ -444,6 +478,7 @@ main() {
     if [[ "${1:-}" == "--all" ]]; then
         install_kicad
         install_freecad
+        install_solidcraft
         install_arduino
         install_latex
         install_vivado
@@ -461,9 +496,11 @@ main() {
             4) install_vivado ;;
             5) install_arduino_boards ;;
             6) install_freecad ;;
+            7) install_solidcraft ;;
             a)
                 install_kicad
                 install_freecad
+                install_solidcraft
                 install_arduino
                 install_latex
                 install_vivado
