@@ -7,6 +7,7 @@ SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SELF_DIR/preflight.sh"
 source "$SELF_DIR/versions.sh"
 
+export DOTFILES_CACHE_TTL=0     # actualizar nunca usa la caché
 LOG_DIR="$(cd "$SELF_DIR/.." && pwd)/logs"
 mkdir -p "$LOG_DIR"
 exec > >(tee -a "$LOG_DIR/update-tools.log")
@@ -252,8 +253,14 @@ update_solidcraft() {
     fi
 }
 
+update_unityhub() {
+    dpkg-query -W unityhub &>/dev/null || return 0
+    section "Unity Hub"
+    sudo apt update && sudo apt install --only-upgrade -y unityhub || FAILED+=("Unity Hub")
+}
+
 # Nombres válidos para "dotfiles update <nombre>"
-TARGETS="system node platformio latex vscode arduino-boards arm-gcc picotool stlink bat arduino freecad solidcraft openocd-pico esp-idf pico-sdk"
+TARGETS="system node platformio latex vscode arduino-boards arm-gcc picotool stlink bat arduino freecad solidcraft unityhub openocd-pico esp-idf pico-sdk"
 UPSTREAM_TARGETS=" arm-gcc picotool stlink bat arduino freecad openocd-pico "
 
 run_target() {
@@ -275,6 +282,7 @@ run_target() {
         arduino)         update_arduino ;;
         freecad)         update_freecad ;;
         solidcraft)      update_solidcraft ;;
+        unityhub)        update_unityhub ;;
         openocd-pico)    update_openocd_pico ;;
         esp-idf)         update_espidf ;;
         pico-sdk)        update_picosdk ;;
@@ -354,6 +362,7 @@ main() {
         update_freecad
         update_openocd_pico
     fi
+    update_unityhub
     update_espidf
     update_picosdk
     update_vscode_extensions

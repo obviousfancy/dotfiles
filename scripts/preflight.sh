@@ -115,10 +115,36 @@ ensure_curl() {
 }
 
 # Última release estable de un repo de GitHub (ej: nvm-sh/nvm → v0.41.0)
+# Usa la redirección de /releases/latest (no la API: no gasta su límite de 60/h)
+# y guarda el resultado 1 hora en ~/.cache/dotfiles. DOTFILES_CACHE_TTL=0 la salta;
+# sin red devuelve el último valor guardado
 latest_github_release() {
+    local FILE URL TAG TTL="${DOTFILES_CACHE_TTL:-3600}"
+    FILE="${XDG_CACHE_HOME:-$HOME/.cache}/dotfiles/${1//\//_}.tag"
+    if [ -s "$FILE" ] && [ $(( $(date +%s) - $(stat -c %Y "$FILE") )) -lt "$TTL" ]; then
+        cat "$FILE"; return
+    fi
     ensure_curl
-    curl -fsSL -m 15 "https://api.github.com/repos/$1/releases/latest" \
-        | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -1
+    URL=$(curl -fsI -m 15 -o /dev/null -w '%{redirect_url}' "https://github.com/$1/releases/latest")
+    TAG=""
+    [[ "$URL" == */releases/tag/* ]] && TAG=${URL##*/releases/tag/}
+    if [ -n "$TAG" ]; then
+        mkdir -p "$(dirname "$FILE")" && echo "$TAG" > "$FILE"
+        echo "$TAG"
+    elif [ -s "$FILE" ]; then
+        cat "$FILE"
+    fi
+}
+
+# Crea el comando "dotfiles" en ~/.local/bin (sin sudo)
+link_dotfiles() {
+    local ROOT
+    ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+    mkdir -p "$HOME/.local/bin" &&
+    ln -sfn "$ROOT/install.sh" "$HOME/.local/bin/dotfiles" || return 1
+    success "Comando creado: ~/.local/bin/dotfiles"
+    [[ ":$PATH:" == *":$HOME/.local/bin:"* ]] \
+        || warn "~/.local/bin no está en tu PATH: añádelo a ~/.bashrc"
 }
 
 # ¿La versión $1 es más nueva que $2? Ignora la revisión del empaquetado (0.66.0-1 = 0.66.0)
@@ -217,8 +243,7 @@ arduino_cli() {
 
 post_install() {
     section "Post-instalación"
-    # Comando "dotfiles" para revisar y actualizar cuando quieras
-    sudo ln -sfn "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/install.sh" /usr/local/bin/dotfiles
+    link_dotfiles
     log "Consolidando permisos de grupo..."
 
     sudo usermod -aG docker    "$USER" 2>/dev/null

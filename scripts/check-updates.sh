@@ -9,9 +9,22 @@ source "$SELF_DIR/preflight.sh"
 source "$SELF_DIR/versions.sh"
 
 UPDATES=0
+NAMES=()            # herramientas con novedades, para la notificación
+NOTIFY=0
+
+# Opciones: --notify (silencioso, avisa con notificación) y --fresh (sin caché)
+ARGS=()
+for A in "$@"; do
+    case "$A" in
+        --notify) NOTIFY=1 ;;
+        --fresh)  export DOTFILES_CACHE_TTL=0 ;;
+        *)        ARGS+=("$A") ;;
+    esac
+done
+set -- "${ARGS[@]}"
 
 ok()  { printf "  ${GREEN}✓${NC} %-18s %s\n" "$1" "$2"; }
-new() { printf "  ${YELLOW}↑${NC} %-18s %s ${YELLOW}→${NC} %s\n" "$1" "$2" "$3"; UPDATES=$((UPDATES + 1)); }
+new() { printf "  ${YELLOW}↑${NC} %-18s %s ${YELLOW}→${NC} %s\n" "$1" "$2" "$3"; UPDATES=$((UPDATES + 1)); NAMES+=("$1"); }
 bad() { printf "  ${RED}?${NC} %-18s %s\n" "$1" "no se pudo consultar"; }
 
 # <nombre> <instalada> <última>
@@ -107,7 +120,9 @@ check_self() {
     local DIR N
     DIR="$(cd "$SELF_DIR/.." && pwd)"
     git -C "$DIR" rev-parse --git-dir &>/dev/null || return 0
-    git -C "$DIR" fetch --quiet 2>/dev/null || { bad dotfiles; return; }
+    # Sin preguntas: en el temporizador no hay nadie para contestar
+    GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=10" \
+        git -C "$DIR" fetch --quiet 2>/dev/null || { bad dotfiles; return; }
     N=$(git -C "$DIR" rev-list --count 'HEAD..@{u}' 2>/dev/null) || return 0
     if [ "$N" -gt 0 ]; then
         new dotfiles "$(git -C "$DIR" rev-parse --short HEAD)" "$N commits nuevos"
@@ -121,7 +136,7 @@ check_system() {
     N=$(apt list --upgradable 2>/dev/null | grep -c upgradable)
     if [ "$N" -gt 0 ]; then
         printf "  ${YELLOW}↑${NC} %-18s %s paquetes pendientes\n" "apt" "$N"
-        UPDATES=$((UPDATES + 1))
+        UPDATES=$((UPDATES + 1)); NAMES+=(apt)
     else
         ok apt "al día (según la última 'apt update')"
     fi
@@ -129,11 +144,22 @@ check_system() {
         N=$(flatpak remote-ls --updates 2>/dev/null | wc -l)
         if [ "$N" -gt 0 ]; then
             printf "  ${YELLOW}↑${NC} %-18s %s pendientes\n" "flatpak" "$N"
-            UPDATES=$((UPDATES + 1))
+            UPDATES=$((UPDATES + 1)); NAMES+=(flatpak)
         else
             ok flatpak "al día"
         fi
     fi
+}
+
+# El repositorio apt de Unity es la única fuente: se compara contra su candidato
+check_unityhub() {
+    local CUR APT
+    CUR=$(dpkg-query -W -f='${Version}' unityhub 2>/dev/null) || return 0
+    [ -n "$CUR" ] || return 0
+    APT=$(apt-cache policy unityhub 2>/dev/null | awk '/Candidate:/ {print $2}')
+    if [ -z "$APT" ] || [ "$APT" = "(none)" ]; then bad "Unity Hub"
+    elif version_gt "$APT" "$CUR"; then new "Unity Hub" "$CUR" "$APT"
+    else ok "Unity Hub" "$CUR"; fi
 }
 
 # Nombres que acepta "dotfiles check <nombre>". Devuelve 2 si no se puede verificar
@@ -144,6 +170,7 @@ run_check() {
         kicad)         check_kicad ;;
         freecad)       check_freecad ;;
         solidcraft)    check_solidcraft ;;
+        unityhub)      check_unityhub ;;
         arm-gcc)       check_tarball "$BIN_DIR/arm-none-eabi-gcc" xpack-dev-tools/arm-none-eabi-gcc-xpack 'linux-x64\.tar\.gz$' ;;
         picotool)      check_tarball "$BIN_DIR/picotool" raspberrypi/pico-sdk-tools 'picotool-[0-9.]+-x86_64-lin\.tar\.gz$' ;;
         stlink)        check_deb stlink stlink-org/stlink ;;
@@ -159,7 +186,11 @@ run_check() {
 
 main() {
     check_not_root
-    check_internet
+    if [ "$NOTIFY" -eq 1 ]; then
+        ping -c1 -q -W3 8.8.8.8 &>/dev/null || exit 0     # sin red: callado
+    else
+        check_internet
+    fi
     ensure_curl
 
     local T
@@ -174,7 +205,7 @@ main() {
         done
     else
         section "Versiones instaladas vs. últimas publicadas"
-        for T in dotfiles system kicad freecad solidcraft arm-gcc picotool stlink bat arduino openocd-pico esp-idf pico-sdk; do
+        for T in dotfiles system kicad freecad solidcraft unityhub arm-gcc picotool stlink bat arduino openocd-pico esp-idf pico-sdk; do
             # Las descargas de /opt solo existen en PC de 64 bits con apt
             case $T in freecad|arm-gcc|picotool|stlink|bat|arduino|openocd-pico) use_upstream || continue ;; esac
             run_check "$T"
@@ -186,6 +217,11 @@ main() {
         success "Todo está al día"
     else
         warn "$UPDATES con novedades. Para actualizar: dotfiles update"
+        if [ "$NOTIFY" -eq 1 ] && command -v notify-send &>/dev/null; then
+            notify-send -a Dotfiles -i software-update-available \
+                "Dotfiles: $UPDATES con novedades" \
+                "$(IFS=,; echo "${NAMES[*]}" | sed 's/,/, /g')"$'\n'"Ejecuta: dotfiles update"
+        fi
         exit 10        # como apt-check: 10 = hay actualizaciones
     fi
 }

@@ -34,6 +34,7 @@ menu() {
     echo -e "  ${GREEN}2)${NC} 💻 Dev Tools         (VS Code, Docker, Git, JetBrains)"
     echo -e "  ${GREEN}3)${NC} 🔬 Embedded Tools    (ARM GCC, STM32CubeIDE, OpenOCD)"
     echo -e "  ${GREEN}4)${NC} 📦 SDKs              (picotool, Pico SDK, ESP-IDF, PlatformIO)"
+    echo -e "  ${GREEN}5)${NC} 🎮 Game Dev          (Unity Hub)"
     echo -e "  ${GREEN}a)${NC} 🚀 Todo              (instalación completa)"
     echo -e "  ${GREEN}u)${NC} 🔄 Actualizar        (solo lo ya instalado)"
     echo -e "  ${RED}q)${NC} Salir\n"
@@ -44,6 +45,7 @@ menu() {
         2) bash "$SCRIPT_DIR/scripts/dev-tools.sh" ;;
         3) bash "$SCRIPT_DIR/scripts/embedded-tools.sh" ;;
         4) bash "$SCRIPT_DIR/scripts/sdk-tools.sh" ;;
+        5) bash "$SCRIPT_DIR/scripts/gamedev-tools.sh" ;;
         u)
             bash "$SCRIPT_DIR/scripts/update-tools.sh" --menu
             continue
@@ -53,6 +55,7 @@ menu() {
             bash "$SCRIPT_DIR/scripts/dev-tools.sh" --all
             bash "$SCRIPT_DIR/scripts/embedded-tools.sh" --all
             bash "$SCRIPT_DIR/scripts/sdk-tools.sh" --all
+            bash "$SCRIPT_DIR/scripts/gamedev-tools.sh" --all
             ;;
         q) echo "  Saliendo."; break ;;
         *) error "Opción no válida"; sleep 1; continue ;;
@@ -67,12 +70,13 @@ usage() {
 Uso: dotfiles [comando]
 
   (sin comando)   menú interactivo
-  check [nombre]  ver qué hay de nuevo, sin instalar nada
+  check [nombre]  ver qué hay de nuevo, sin instalar nada (--fresh: sin caché)
   update [nombre] actualizar lo ya instalado (todo, o solo una herramienta)
   self-update     actualizar los propios dotfiles (git pull)
-  hw | dev | emb | sdk   abrir el menú de una sección
+  timer on|off|status   revisión diaria automática con aviso (sin sudo)
+  hw | dev | emb | sdk | game   abrir el menú de una sección
   all             instalar todo
-  link            crear el comando "dotfiles" en /usr/local/bin
+  link            crear el comando "dotfiles" en ~/.local/bin
 HELP
 }
 
@@ -101,17 +105,69 @@ self_update() {
     exit 1
 }
 
+# Temporizador único (systemd de usuario, sin sudo): revisa una vez al día y
+# avisa con una notificación solo si hay novedades. No instala nada por su cuenta
+timer_cmd() {
+    local DIR="$HOME/.config/systemd/user"
+    case "$1" in
+        on)
+            command -v systemctl &>/dev/null || { error "Requiere systemd"; return 1; }
+            mkdir -p "$DIR"
+            cat > "$DIR/dotfiles-check.service" << UNIT
+[Unit]
+Description=Dotfiles: buscar versiones nuevas
+
+[Service]
+Type=oneshot
+ExecStart="$SCRIPT_DIR/install.sh" check --notify
+SuccessExitStatus=10
+Nice=19
+IOSchedulingClass=idle
+UMask=0077
+TimeoutStartSec=10min
+UNIT
+            cat > "$DIR/dotfiles-check.timer" << UNIT
+[Unit]
+Description=Dotfiles: revisión diaria de versiones
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+UNIT
+            systemctl --user daemon-reload &&
+            systemctl --user enable --now dotfiles-check.timer &&
+                success "Temporizador activado: revisión diaria con aviso solo si hay novedades"
+            command -v notify-send &>/dev/null \
+                || warn "Para recibir el aviso instala: sudo apt install libnotify-bin"
+            ;;
+        off)
+            systemctl --user disable --now dotfiles-check.timer 2>/dev/null
+            rm -f "$DIR/dotfiles-check.timer" "$DIR/dotfiles-check.service"
+            systemctl --user daemon-reload
+            success "Temporizador desactivado"
+            ;;
+        status)
+            systemctl --user list-timers dotfiles-check.timer --no-pager 2>/dev/null | grep -q dotfiles \
+                || { warn "El temporizador no está activo (dotfiles timer on)"; return 0; }
+            systemctl --user list-timers dotfiles-check.timer --no-pager
+            ;;
+        *) error "Uso: dotfiles timer on|off|status"; return 1 ;;
+    esac
+}
+
 # Acepta "dotfiles update freecad" y "./install.sh --update freecad"
 case "${1:-}" in
-    check|update|link|all|hw|dev|emb|sdk|help|self-update) set -- "--$1" "${@:2}" ;;
+    check|update|link|timer|all|hw|dev|emb|sdk|game|help|self-update) set -- "--$1" "${@:2}" ;;
 esac
 
 case "${1:-}" in
     --help|-h) usage ;;
-    --link)
-        sudo ln -sfn "$SCRIPT_DIR/install.sh" /usr/local/bin/dotfiles &&
-            success "Listo: ahora puedes usar 'dotfiles check' y 'dotfiles update'"
-        ;;
+    --link) link_dotfiles && success "Listo: ya puedes usar 'dotfiles check' y 'dotfiles update'" ;;
+    --timer) timer_cmd "${2:-status}" ;;
     --check) bash "$SCRIPT_DIR/scripts/check-updates.sh" "${@:2}" ;;
     --self-update) self_update ;;
     --all)
@@ -120,14 +176,21 @@ case "${1:-}" in
         bash "$SCRIPT_DIR/scripts/dev-tools.sh" --all
         bash "$SCRIPT_DIR/scripts/embedded-tools.sh" --all
         bash "$SCRIPT_DIR/scripts/sdk-tools.sh" --all
-        
+        bash "$SCRIPT_DIR/scripts/gamedev-tools.sh" --all
+
         post_install    # ← agregar aquí
         ;;
     --hw)  bash "$SCRIPT_DIR/scripts/hardware-tools.sh" ;;
     --dev) bash "$SCRIPT_DIR/scripts/dev-tools.sh" ;;
     --emb) bash "$SCRIPT_DIR/scripts/embedded-tools.sh" ;;
     --sdk) bash "$SCRIPT_DIR/scripts/sdk-tools.sh" ;;
+    --game) bash "$SCRIPT_DIR/scripts/gamedev-tools.sh" ;;
     --update) bash "$SCRIPT_DIR/scripts/update-tools.sh" "${@:2}" ;;
+    -*|[a-z]*)
+        error "Comando desconocido: $1"
+        usage
+        exit 1
+        ;;
     *)
         preflight_check  # Solo aparece en el flujo interactivo normal
         menu && post_install    # solo si se entró a alguna sección

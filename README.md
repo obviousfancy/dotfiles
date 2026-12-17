@@ -31,6 +31,7 @@ dotfiles/
 │   ├── dev-tools.sh            # VS Code, Docker, Git, JetBrains
 │   ├── embedded-tools.sh       # ARM GCC, STM32CubeIDE, debug tools
 │   ├── sdk-tools.sh            # picotool, Pico SDK, ESP-IDF, PlatformIO
+│   ├── gamedev-tools.sh        # Unity Hub
 │   ├── update-tools.sh         # Actualiza lo instalado (dotfiles update)
 │   ├── check-updates.sh        # Revisa versiones sin instalar (dotfiles check)
 │   └── versions.sh             # Versión de ESP-IDF (latest o fija)
@@ -58,7 +59,7 @@ O a mano:
 ```bash
 git clone https://github.com/obviousfancy/dotfiles.git
 cd dotfiles
-./install.sh link      # crea el comando "dotfiles"
+./install.sh link      # crea el comando "dotfiles" en ~/.local/bin (sin sudo)
 ```
 
 ### El comando `dotfiles`
@@ -70,12 +71,17 @@ dotfiles check freecad    # Revisar una sola herramienta
 dotfiles update           # Actualizar todo lo instalado
 dotfiles update freecad   # Actualizar una sola herramienta
 dotfiles self-update      # Actualizar los propios dotfiles (git pull)
+dotfiles check --fresh    # Revisar sin usar la caché de 1 hora
+dotfiles timer on         # Revisión diaria automática, con aviso solo si hay novedades
+dotfiles timer off        # Desactivarla (también: timer status)
 dotfiles all              # Instalar todo
-dotfiles hw | dev | emb | sdk   # Una sección
+dotfiles hw | dev | emb | sdk | game   # Una sección
 ```
 
+El aviso del temporizador usa `notify-send` (`sudo apt install libnotify-bin`). Las versiones se consultan sin la API de GitHub (redirección de `/releases/latest`) y se guardan 1 hora en `~/.cache/dotfiles`.
+
 `check` termina con código 10 si hay novedades (como `apt-check`), útil en scripts.
-Nombres válidos: `system node platformio latex vscode arduino-boards arm-gcc picotool stlink bat arduino freecad solidcraft openocd-pico esp-idf pico-sdk`.
+Nombres válidos: `system node platformio latex vscode arduino-boards arm-gcc picotool stlink bat arduino freecad solidcraft unityhub openocd-pico esp-idf pico-sdk`.
 
 ---
 
