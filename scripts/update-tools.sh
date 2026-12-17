@@ -30,7 +30,20 @@ update_system() {
 
     if command -v flatpak &>/dev/null; then
         section "Flatpak"
-        sudo flatpak update || FAILED+=("Flatpak")
+        # El log pasa la salida por tee: sin terminal en stdout, flatpak contesta "n" solo.
+        # Por eso la pregunta la hacemos aquí y flatpak va con -y
+        local PEND CONFIRM
+        PEND=$(LC_ALL=C flatpak remote-ls --system --updates --columns=application,download-size 2>/dev/null)
+        if [ -z "$PEND" ]; then
+            success "Flatpak al día"
+        else
+            echo "$PEND" | sed 's/?MB/ MB/; s/^/    /'
+            read -rp "  ¿Actualizar Flatpak ahora? [S/n]: " CONFIRM
+            case "$CONFIRM" in
+                [nN]*) log "Flatpak omitido" ;;
+                *)     sudo flatpak update -y || FAILED+=("Flatpak") ;;
+            esac
+        fi
     fi
 }
 
