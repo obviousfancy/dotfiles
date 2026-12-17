@@ -71,7 +71,7 @@ tools_list() {
     echo -e "${BOLD}Revisar y actualizar${NC} (dotfiles check|update <nombre>):"
     echo "$TOOLS_UPDATE kicad" | fold -s -w 66 | sed 's/^/    /'
     local ONLY="" T
-    for T in $TOOLS_CHECK; do tool_in "$TOOLS_UPDATE kicad" "$T" || ONLY="$ONLY $T"; done
+    for T in $TOOLS_CHECK; do [ "$T" = dotfiles ] || tool_in "$TOOLS_UPDATE kicad" "$T" || ONLY="$ONLY $T"; done
     echo -e "${BOLD}Solo revisar${NC} (se actualizan desde su menú: dotfiles <sección>):"
     echo "$ONLY" | fold -s -w 66 | sed 's/^ */    /'
 }
