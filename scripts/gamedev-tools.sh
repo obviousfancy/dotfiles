@@ -94,11 +94,18 @@ install_godot() {
     for OLD in "$OPT_DIR"/Godot_v*; do
         if [ -e "$OLD" ] && [ "$OLD" != "$DEST" ]; then sudo rm -rf "$OLD"; fi
     done
-    # El zip no trae icono: se baja el oficial del repositorio, en la misma versión
-    ICON="$HOME/.local/share/icons/hicolor/scalable/apps/godot.svg"
-    mkdir -p "$(dirname "$ICON")"
-    curl -fsSL -m 20 -o "$ICON" "https://raw.githubusercontent.com/godotengine/godot/$(latest_godot)/misc/logo/icon.svg" \
-        || { rm -f "$ICON"; ICON=""; warn "No se pudo bajar el icono de Godot"; }
+    # El zip no trae icono: se baja el oficial del repositorio (misma versión) y se instala en el
+    # tema hicolor con el nombre "godot", que es lo que GNOME espera (SVG + PNG 256)
+    local ICONS="$HOME/.local/share/icons/hicolor"
+    mkdir -p "$ICONS/scalable/apps" "$ICONS/256x256/apps"
+    if curl -fsSL -m 20 -o "$ICONS/scalable/apps/godot.svg" \
+        "https://raw.githubusercontent.com/godotengine/godot/$(latest_godot)/misc/logo/icon.svg"; then
+        command -v inkscape &>/dev/null &&
+            inkscape "$ICONS/scalable/apps/godot.svg" -o "$ICONS/256x256/apps/godot.png" -w 256 -h 256 &>/dev/null
+        ICON=godot
+    else
+        rm -f "$ICONS/scalable/apps/godot.svg"; ICON=""; warn "No se pudo bajar el icono de Godot"
+    fi
     write_desktop godot "Godot" "Development;IDE;" "$ICON" "Godot"
     # Godot Mono necesita el SDK de .NET para abrir o crear proyectos C#
     command -v dotnet &>/dev/null || install_dotnet || warn "Sin .NET SDK, Godot Mono no podrá abrir proyectos (opción 15)"
