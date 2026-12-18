@@ -1,0 +1,24 @@
+* {
+    background-image: none;
+    box-shadow: none;
+    font-family: "JetBrains Mono", FontAwesome;
+}
+
+window { background-color: rgba(10, 10, 12, 0.45); }
+
+button {
+    color: #e8e8e8;
+    background-color: rgba(30, 30, 32, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 16px;
+    font-size: 34px;
+    min-width: 110px;
+    min-height: 110px;
+    padding-bottom: 46px;   /* wlogout 1.2.2 dibuja el texto abajo: esto lo centra */
+}
+
+button:focus, button:hover {
+    color: #18181a;
+    background-color: #d8d8d8;
+    outline: none;
+}

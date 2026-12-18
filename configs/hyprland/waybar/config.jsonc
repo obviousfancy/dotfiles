@@ -1,0 +1,108 @@
+{
+    "layer": "top",
+    "position": "top",
+    "height": 34,
+    "spacing": 6,
+    "margin-top": 8,
+    "margin-left": 14,
+    "margin-right": 14,
+    "modules-left": [
+        "custom/launcher",
+        "cpu",
+        "memory",
+        "disk",
+        "group/workspaces"
+    ],
+    "modules-center": [
+        "clock"
+    ],
+    "modules-right": [
+        "tray",
+        "custom/cava",
+        "hyprland/language",
+        "custom/ip",
+        "pulseaudio",
+        "custom/power"
+    ],
+    "custom/launcher": {
+        "format": "",
+        "on-click": "fuzzel",
+        "tooltip": false
+    },
+    "cpu": {
+        "format": " {usage}%",
+        "interval": 3
+    },
+    "memory": {
+        "format": " {percentage}%",
+        "interval": 5
+    },
+    "disk": {
+        "format": " {percentage_used}%",
+        "path": "/"
+    },
+    "clock": {
+        "format": "  {:%A %d %B %Y - %H:%M}",
+        "tooltip-format": "<tt>{calendar}</tt>"
+    },
+    "tray": {
+        "icon-size": 16,
+        "spacing": 10
+    },
+    "custom/cava": {
+        "exec": "~/.config/waybar/cava.sh",
+        "tooltip": false
+    },
+    "hyprland/language": {
+        "format": " {short}"
+    },
+    "pulseaudio": {
+        "format": " {volume}%",
+        "format-muted": " mute",
+        "on-click": "pavucontrol"
+    },
+    "custom/power": {
+        "format": "",
+        "on-click": "~/.config/hypr/scripts/powermenu.sh",
+        "tooltip": false
+    },
+    "group/workspaces": {
+        "orientation": "horizontal",
+        "modules": [
+            "custom/ws1",
+            "custom/ws2",
+            "custom/ws3",
+            "custom/ws4"
+        ]
+    },
+    "custom/ws1": {
+        "exec": "~/.config/waybar/workspace.py 1",
+        "return-type": "json",
+        "tooltip": false,
+        "on-click": "hyprctl dispatch 'hl.dsp.focus({ workspace = 1 })'"
+    },
+    "custom/ws2": {
+        "exec": "~/.config/waybar/workspace.py 2",
+        "return-type": "json",
+        "tooltip": false,
+        "on-click": "hyprctl dispatch 'hl.dsp.focus({ workspace = 2 })'"
+    },
+    "custom/ws3": {
+        "exec": "~/.config/waybar/workspace.py 3",
+        "return-type": "json",
+        "tooltip": false,
+        "on-click": "hyprctl dispatch 'hl.dsp.focus({ workspace = 3 })'"
+    },
+    "custom/ws4": {
+        "exec": "~/.config/waybar/workspace.py 4",
+        "return-type": "json",
+        "tooltip": false,
+        "on-click": "hyprctl dispatch 'hl.dsp.focus({ workspace = 4 })'"
+    },
+    "custom/ip": {
+        "exec": "~/.config/waybar/ip.sh",
+        "interval": 10,
+        "tooltip": false,
+        "on-click": "nm-connection-editor"
+    }
+}

@@ -1,0 +1,35 @@
+* {
+    border: none;
+    min-height: 0;
+    font-family: "JetBrains Mono", FontAwesome;
+    font-size: 13px;
+}
+
+window#waybar {
+    background: transparent;
+    color: #e8e8e8;
+}
+
+#custom-launcher, #cpu, #memory, #disk, #workspaces, #clock, #tray, #custom-cava,
+#language, #custom-ip, #pulseaudio, #custom-power {
+    background: rgba(18, 18, 20, 0.72);
+    border-bottom: 2px solid rgba(255, 255, 255, 0.18);
+    border-radius: 9px;
+    padding: 2px 12px;
+}
+
+#workspaces { padding: 2px 6px; }
+
+#custom-ws1, #custom-ws2, #custom-ws3, #custom-ws4 {
+    color: #6c6c6c;
+    padding: 0 6px;
+}
+
+#custom-ws1.used, #custom-ws2.used, #custom-ws3.used, #custom-ws4.used { color: #b4b4b4; }
+#custom-ws1.active, #custom-ws2.active, #custom-ws3.active, #custom-ws4.active { color: #ffffff; }
+
+tooltip {
+    background: rgba(18, 18, 20, 0.95);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 9px;
+}

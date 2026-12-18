@@ -34,11 +34,13 @@ dotfiles/
 │   ├── gamedev-tools.sh        # Unity Hub
 │   ├── gamedev-tools.sh        # Unity Hub, Godot, Blender, Krita, Tiled, LDtk, Steam
 │   ├── desktop.sh              # Escritorio GNOME: Alt+Tab, dock y apariencia
+│   ├── hyprland.sh             # Sesión Hyprland junto a GNOME
 │   ├── tools.sh                # Registro único de herramientas (check y update)
 │   ├── update-tools.sh         # Actualiza lo instalado (dotfiles update)
 │   ├── check-updates.sh        # Revisa versiones sin instalar (dotfiles check)
 │   └── versions.sh             # Versión de ESP-IDF (latest o fija)
 ├── configs/
+│   ├── hyprland/               # Hyprland, Waybar, wlogout, fuzzel, mako, kitty
 │   └── vscode-extensions.txt   # Extensiones de VS Code
 ├── docs/
 │   ├── ubuntu-setup.md         # Bitácora de instalación en Ubuntu 26.04
@@ -82,7 +84,9 @@ dotfiles list             # Nombres de herramientas válidos
 dotfiles all              # Instalar todo
 dotfiles hw | dev | emb | sdk | game   # Una sección
 dotfiles desktop          # Escritorio GNOME (Alt+Tab, dock, apariencia)
+dotfiles desktop cristal  # GNOME con estilo de cristal oscuro
 dotfiles desktop reset    # Volver a los valores de fábrica de GNOME
+dotfiles hyprland         # Sesión Hyprland de cristal oscuro
 ```
 
 El aviso del temporizador usa `notify-send` (`sudo apt install libnotify-bin`). Las versiones se consultan sin la API de GitHub (redirección de `/releases/latest`) y se guardan 1 hora en `~/.cache/dotfiles`.
@@ -145,6 +149,27 @@ Nombres válidos: `system node platformio latex vscode arduino-boards arm-gcc pi
 | **Extras** | GNOME Tweaks y Extension Manager |
 
 Usa los paquetes de la distro (no la última versión de extensions.gnome.org) porque cada extensión va atada a la versión de GNOME; se actualizan con `dotfiles update system`. Tras la primera ejecución hay que cerrar sesión.
+
+`dotfiles desktop cristal [imagen]` añade el estilo de cristal oscuro, para que GNOME se parezca a la sesión Hyprland: barra en bloques (Open Bar), CPU/RAM/disco (Vitals, sin consultar la IP pública), dock translúcido, desenfoque en terminal y Archivos, fondo monocromo y acento gris. Open Bar y Vitals se bajan de extensions.gnome.org porque Debian no las empaqueta.
+
+### Hyprland (cristal oscuro)
+`dotfiles hyprland` (opción 7). Se instala junto a GNOME; se elige en la pantalla de inicio de sesión. Probado para Debian 13 con `trixie-backports` (Hyprland 0.55, configuración en Lua).
+
+Incluye Waybar, menú de apagado (wlogout), lanzador (fuzzel), avisos (mako), bloqueo (hyprlock) y kitty translúcida. Los archivos de `configs/hyprland/` se enlazan en `~/.config`; lo de cada equipo va en `~/.config/hypr/local.lua`.
+
+| Atajo | Acción |
+|---|---|
+| Super+Enter | Terminal |
+| Super+D | Aplicaciones |
+| Super+E | Archivos |
+| Alt+Tab | Lista de todas las ventanas |
+| Super+Q | Cerrar ventana |
+| Super+V / Super+F | Flotante / pantalla completa |
+| Super+1…0 (con Shift mueve) | Espacios de trabajo |
+| Super+L / Super+Esc | Bloquear / menú de apagado |
+| Impr Pant | Capturar una zona al portapapeles |
+
+Cambiar el fondo: `dotfiles hyprland wallpaper <imagen>`. Quitar la configuración: `dotfiles hyprland unlink`.
 
 ### Desarrollo
 | Herramienta | Método | Notas |

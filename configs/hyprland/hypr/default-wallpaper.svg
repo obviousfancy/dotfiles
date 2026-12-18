@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2560" height="1440" viewBox="0 0 2560 1440">
+  <!-- Fondo original: noche de lluvia en escala de grises -->
+  <defs>
+    <linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8b8b8d"/>
+      <stop offset="0.55" stop-color="#3c3c3f"/>
+      <stop offset="1" stop-color="#0d0d0f"/>
+    </linearGradient>
+    <radialGradient id="luz">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="lluvia" width="190" height="330" patternUnits="userSpaceOnUse" patternTransform="rotate(7)">
+      <path d="M20 10v90M75 150v60M130 60v120M165 230v80M48 250v45" stroke="#ffffff" stroke-opacity="0.16" stroke-width="2"/>
+    </pattern>
+  </defs>
+  <rect width="2560" height="1440" fill="url(#cielo)"/>
+  <circle cx="1900" cy="360" r="420" fill="url(#luz)"/>
+  <path fill="#161618" d="M0 1440V1010h150V880h120v180h90V760h170v300h110V940h150v160h130V830h90v-70h20v70h60v290h170V990h140v110h120V800h180v330h110V930h160v150h130V720h190v380h120V900h150v540z"/>
+  <g fill="url(#luz)">
+    <circle cx="240" cy="1180" r="46"/><circle cx="330" cy="1240" r="28"/><circle cx="1010" cy="1150" r="22"/>
+    <circle cx="2200" cy="1120" r="54"/><circle cx="2330" cy="1230" r="34"/><circle cx="2440" cy="1060" r="26"/>
+    <circle cx="1560" cy="1210" r="30"/>
+  </g>
+  <rect width="2560" height="1440" fill="url(#lluvia)"/>
+</svg>

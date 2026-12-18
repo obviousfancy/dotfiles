@@ -36,6 +36,7 @@ menu() {
     echo -e "  ${GREEN}4)${NC} 📦 SDKs              (picotool, Pico SDK, ESP-IDF, PlatformIO)"
     echo -e "  ${GREEN}5)${NC} 🎮 Game Dev          (Unity, Godot, Blender, Krita, Steam...)"
     echo -e "  ${GREEN}6)${NC} 🎨 Escritorio GNOME  (Alt+Tab, dock, iconos, cursor, fuente)"
+    echo -e "  ${GREEN}7)${NC} 🪟 Hyprland          (sesión de cristal oscuro junto a GNOME)"
     echo -e "  ${GREEN}a)${NC} 🚀 Todo              (instalación completa)"
     echo -e "  ${GREEN}u)${NC} 🔄 Actualizar        (solo lo ya instalado)"
     echo -e "  ${RED}q)${NC} Salir\n"
@@ -49,6 +50,10 @@ menu() {
         5) bash "$SCRIPT_DIR/scripts/gamedev-tools.sh" ;;
         6)
             bash "$SCRIPT_DIR/scripts/desktop.sh"
+            read -rp "  Presiona Enter para volver al menú..." _ || break
+            ;;
+        7)
+            bash "$SCRIPT_DIR/scripts/hyprland.sh"
             read -rp "  Presiona Enter para volver al menú..." _ || break
             ;;
         u)
@@ -95,7 +100,10 @@ INSTALAR
     dotfiles sdk            SDKs: picotool, Pico SDK, ESP-IDF, PlatformIO
     dotfiles game           Game Dev: Unity, Godot, Blender, Krita, Tiled, LDtk, Steam...
     dotfiles desktop        Escritorio GNOME: Alt+Tab, dock y apariencia (no va en "all")
+    dotfiles desktop cristal [imagen]  GNOME de cristal oscuro, parecido a Hyprland
     dotfiles desktop reset  Volver el escritorio a los valores de fábrica
+    dotfiles hyprland       Sesión Hyprland de cristal oscuro (no va en "all")
+    dotfiles hyprland wallpaper <imagen>   Cambiar el fondo
 
 REVISAR Y ACTUALIZAR
     dotfiles check [nombre...]     Compara lo instalado con lo último publicado.
@@ -206,7 +214,7 @@ UNIT
 
 # Acepta "dotfiles update freecad" y "./install.sh --update freecad"
 case "${1:-}" in
-    check|update|link|agents|timer|all|hw|dev|emb|sdk|game|desktop|help|list|self-update) set -- "--$1" "${@:2}" ;;
+    check|update|link|agents|timer|all|hw|dev|emb|sdk|game|desktop|hyprland|help|list|self-update) set -- "--$1" "${@:2}" ;;
 esac
 
 case "${1:-}" in
@@ -233,6 +241,7 @@ case "${1:-}" in
     --sdk) bash "$SCRIPT_DIR/scripts/sdk-tools.sh" ;;
     --game) bash "$SCRIPT_DIR/scripts/gamedev-tools.sh" ;;
     --desktop) bash "$SCRIPT_DIR/scripts/desktop.sh" "${@:2}" ;;
+    --hyprland) bash "$SCRIPT_DIR/scripts/hyprland.sh" "${@:2}" ;;
     --update) bash "$SCRIPT_DIR/scripts/update-tools.sh" "${@:2}" ;;
     -*|[a-z]*)
         error "Comando desconocido: $1"
