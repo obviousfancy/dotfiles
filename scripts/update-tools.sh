@@ -354,6 +354,17 @@ update_obs() {
     sudo flatpak update -y com.obsproject.Studio || FAILED+=("OBS Studio")
 }
 
+update_candle() {
+    local CUR LATEST
+    CUR=$(dpkg-query -W -f='${Version}' candle 2>/dev/null) || return 0
+    [ -n "$CUR" ] || return 0
+    section "Candle"
+    LATEST=$(latest_github_release Denvi/Candle | sed 's/^v//')
+    if [ -z "$LATEST" ]; then FAILED+=("Candle")
+    elif [ "$CUR" = "$LATEST" ]; then success "Ya está al día ($CUR)"
+    else run_installer hardware-tools.sh install_candle || FAILED+=("Candle"); fi
+}
+
 update_kicad() { update_system; }      # KiCad se actualiza con los paquetes del sistema
 
 # Nombres válidos para "dotfiles update <nombre>" (los de TOOLS_UPDATE, más kicad)

@@ -106,6 +106,13 @@ check_obs() {
     compare "OBS Studio" "$CUR" "$(latest_flathub com.obsproject.Studio)"
 }
 
+check_candle() {
+    local CUR
+    CUR=$(dpkg-query -W -f='${Version}' candle 2>/dev/null) || return 0
+    [ -n "$CUR" ] || return 0
+    compare Candle "$CUR" "$(latest_github_release Denvi/Candle | sed 's/^v//')"
+}
+
 check_kicad() {
     local CUR
     CUR=$(dpkg-query -W -f='${Version}' kicad 2>/dev/null | grep -oE '^[0-9]+\.[0-9]+\.[0-9]+')

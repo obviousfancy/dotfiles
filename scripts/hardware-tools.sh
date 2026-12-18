@@ -372,6 +372,20 @@ install_solidcraft() {
 # Instala el .deb de la última release de GitHub (con SHA256 verificado).
 # Es el mismo paquete: apt lo sigue actualizando después. Sirve cuando el
 # repositorio apt todavía no publicó la versión nueva
+# Candle: controlador GRBL (CNC) con visor de G-code. .deb oficial de GitHub con SHA256
+install_candle() {
+    section "Candle (GRBL)"
+    use_upstream || { warn "Candle: https://github.com/Denvi/Candle/releases"; return 1; }
+    local FILE
+    FILE=$(TMPDIR=/var/tmp download_github_asset Denvi/Candle 'candle-[0-9.]+\.deb$') &&
+    verify_github_asset Denvi/Candle "$FILE" &&
+    sudo apt install -y "$FILE" \
+        || { error "Candle no se instaló (razón arriba)"; return 1; }
+    rm -rf "$(dirname "$FILE")"
+    add_hardware_groups      # el puerto serie del Arduino/GRBL (/dev/ttyUSB*, /dev/ttyACM*) es del grupo dialout
+    success "Candle $(dpkg-query -W -f='${Version}' candle) instalado (comando: /opt/candle/candle)"
+}
+
 install_solidcraft_github() {
     section "SolidCraft (desde GitHub)"
     local ARCH FILE
@@ -482,6 +496,7 @@ show_menu() {
     echo -e "  ${GREEN}5)${NC} Placas Arduino    — Núcleos ESP32 y Pico"
     echo -e "  ${GREEN}6)${NC} FreeCAD           — Modelado CAD 3D"
     echo -e "  ${GREEN}7)${NC} SolidCraft        — Modelado CAD 3D (repositorio apt)"
+    echo -e "  ${GREEN}8)${NC} Candle            — Controlador GRBL / CNC con visor de G-code"
     echo -e "  ${GREEN}a)${NC} Todo              — Instalar todas las herramientas"
     echo -e "  ${RED}q)${NC} Volver al menú principal\n"
     read -rp "  Selección: " choice
@@ -502,6 +517,7 @@ main() {
         install_kicad
         install_freecad
         install_solidcraft
+        install_candle
         install_arduino
         install_latex
         install_vivado
@@ -520,10 +536,12 @@ main() {
             5) install_arduino_boards ;;
             6) install_freecad ;;
             7) install_solidcraft ;;
+            8) install_candle ;;
             a)
                 install_kicad
                 install_freecad
                 install_solidcraft
+                install_candle
                 install_arduino
                 install_latex
                 install_vivado
