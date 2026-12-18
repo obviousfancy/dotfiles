@@ -33,6 +33,7 @@ dotfiles/
 │   ├── sdk-tools.sh            # picotool, Pico SDK, ESP-IDF, PlatformIO
 │   ├── gamedev-tools.sh        # Unity Hub
 │   ├── gamedev-tools.sh        # Unity Hub, Godot, Blender, Krita, Tiled, LDtk, Steam
+│   ├── desktop.sh              # Escritorio GNOME: Alt+Tab, dock y apariencia
 │   ├── tools.sh                # Registro único de herramientas (check y update)
 │   ├── update-tools.sh         # Actualiza lo instalado (dotfiles update)
 │   ├── check-updates.sh        # Revisa versiones sin instalar (dotfiles check)
@@ -80,6 +81,8 @@ dotfiles help             # Ayuda completa con ejemplos
 dotfiles list             # Nombres de herramientas válidos
 dotfiles all              # Instalar todo
 dotfiles hw | dev | emb | sdk | game   # Una sección
+dotfiles desktop          # Escritorio GNOME (Alt+Tab, dock, apariencia)
+dotfiles desktop reset    # Volver a los valores de fábrica de GNOME
 ```
 
 El aviso del temporizador usa `notify-send` (`sudo apt install libnotify-bin`). Las versiones se consultan sin la API de GitHub (redirección de `/releases/latest`) y se guardan 1 hora en `~/.cache/dotfiles`.
@@ -130,6 +133,18 @@ Nombres válidos: `system node platformio latex vscode arduino-boards arm-gcc pi
 | **Unreal Engine** (binario) | — | Zip oficial de Epic (descarga manual, cuenta de Epic) | Se extrae en `~/UnrealEngine` |
 | **Unreal Engine** (fuente) | Última etiqueta `-release` | Compilado desde el repo privado de Epic (`Setup.sh` → `GenerateProjectFiles.sh` → `make`) | Requiere vincular GitHub con Epic; horas y +150 GB. `dotfiles check unreal` avisa de versiones nuevas |
 | **Aseprite** | — | Guía para compilarlo a mano desde el repo oficial (EULA: solo uso personal) | O comprar el binario en aseprite.org |
+
+### Escritorio (GNOME)
+`dotfiles desktop` (opción 6 del menú). No forma parte de `dotfiles all` porque cambia preferencias personales.
+
+| Qué | Cómo queda |
+|---|---|
+| **Alt+Tab** | Todas las ventanas de todos los espacios de trabajo; Super+Tab agrupa por aplicación |
+| **Dock** | Dash to Dock abajo: aparece al bajar el ratón y se esconde si una ventana lo tapa |
+| **Apariencia** | Tema oscuro, iconos Papirus, cursor Bibata, fuente Inter y Blur my Shell |
+| **Extras** | GNOME Tweaks y Extension Manager |
+
+Usa los paquetes de la distro (no la última versión de extensions.gnome.org) porque cada extensión va atada a la versión de GNOME; se actualizan con `dotfiles update system`. Tras la primera ejecución hay que cerrar sesión.
 
 ### Desarrollo
 | Herramienta | Método | Notas |

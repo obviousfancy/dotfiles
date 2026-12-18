@@ -35,6 +35,7 @@ menu() {
     echo -e "  ${GREEN}3)${NC} 🔬 Embedded Tools    (ARM GCC, STM32CubeIDE, OpenOCD)"
     echo -e "  ${GREEN}4)${NC} 📦 SDKs              (picotool, Pico SDK, ESP-IDF, PlatformIO)"
     echo -e "  ${GREEN}5)${NC} 🎮 Game Dev          (Unity, Godot, Blender, Krita, Steam...)"
+    echo -e "  ${GREEN}6)${NC} 🎨 Escritorio GNOME  (Alt+Tab, dock, iconos, cursor, fuente)"
     echo -e "  ${GREEN}a)${NC} 🚀 Todo              (instalación completa)"
     echo -e "  ${GREEN}u)${NC} 🔄 Actualizar        (solo lo ya instalado)"
     echo -e "  ${RED}q)${NC} Salir\n"
@@ -46,6 +47,10 @@ menu() {
         3) bash "$SCRIPT_DIR/scripts/embedded-tools.sh" ;;
         4) bash "$SCRIPT_DIR/scripts/sdk-tools.sh" ;;
         5) bash "$SCRIPT_DIR/scripts/gamedev-tools.sh" ;;
+        6)
+            bash "$SCRIPT_DIR/scripts/desktop.sh"
+            read -rp "  Presiona Enter para volver al menú..." _ || break
+            ;;
         u)
             bash "$SCRIPT_DIR/scripts/update-tools.sh" --menu
             continue
@@ -89,6 +94,8 @@ INSTALAR
     dotfiles emb            Embedded: ARM GCC, STM32CubeIDE, OpenOCD, debug y serie
     dotfiles sdk            SDKs: picotool, Pico SDK, ESP-IDF, PlatformIO
     dotfiles game           Game Dev: Unity, Godot, Blender, Krita, Tiled, LDtk, Steam...
+    dotfiles desktop        Escritorio GNOME: Alt+Tab, dock y apariencia (no va en "all")
+    dotfiles desktop reset  Volver el escritorio a los valores de fábrica
 
 REVISAR Y ACTUALIZAR
     dotfiles check [nombre...]     Compara lo instalado con lo último publicado.
@@ -199,7 +206,7 @@ UNIT
 
 # Acepta "dotfiles update freecad" y "./install.sh --update freecad"
 case "${1:-}" in
-    check|update|link|agents|timer|all|hw|dev|emb|sdk|game|help|list|self-update) set -- "--$1" "${@:2}" ;;
+    check|update|link|agents|timer|all|hw|dev|emb|sdk|game|desktop|help|list|self-update) set -- "--$1" "${@:2}" ;;
 esac
 
 case "${1:-}" in
@@ -225,6 +232,7 @@ case "${1:-}" in
     --emb) bash "$SCRIPT_DIR/scripts/embedded-tools.sh" ;;
     --sdk) bash "$SCRIPT_DIR/scripts/sdk-tools.sh" ;;
     --game) bash "$SCRIPT_DIR/scripts/gamedev-tools.sh" ;;
+    --desktop) bash "$SCRIPT_DIR/scripts/desktop.sh" "${@:2}" ;;
     --update) bash "$SCRIPT_DIR/scripts/update-tools.sh" "${@:2}" ;;
     -*|[a-z]*)
         error "Comando desconocido: $1"
