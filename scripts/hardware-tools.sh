@@ -383,7 +383,13 @@ install_candle() {
         || { error "Candle no se instaló (razón arriba)"; return 1; }
     rm -rf "$(dirname "$FILE")"
     add_hardware_groups      # el puerto serie del Arduino/GRBL (/dev/ttyUSB*, /dev/ttyACM*) es del grupo dialout
-    success "Candle $(dpkg-query -W -f='${Version}' candle) instalado (comando: /opt/candle/candle)"
+    # El .deb no crea comando ni acceso directo: lanzador en el PATH y entrada de menú
+    sudo rm -f "$BIN_DIR/candle" &&
+    printf '#!/bin/bash\nexec "/opt/candle/candle" "$@"\n' | sudo tee "$BIN_DIR/candle" >/dev/null &&
+    sudo chmod 755 "$BIN_DIR/candle" || return 1
+    write_desktop candle "Candle" "Development;Engineering;" \
+        "$(find /opt/candle -maxdepth 2 \( -iname '*.png' -o -iname '*.svg' \) ! -path '*/help/*' 2>/dev/null | head -1)"
+    success "Candle $(dpkg-query -W -f='${Version}' candle) instalado (comando: candle)"
 }
 
 install_solidcraft_github() {
