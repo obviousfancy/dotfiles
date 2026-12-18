@@ -119,7 +119,7 @@ Nombres válidos: `system node platformio latex vscode arduino-boards arm-gcc pi
 | **Ren'Py** | Última estable | SDK oficial (SHA256) | Novelas visuales |
 | **LMMS y LÖVE** | apt | La versión de Debian es la última estable publicada | Se actualizan con `dotfiles update system` |
 | **OBS Studio** | Última estable | Flatpak oficial de Flathub (Debian solo trae la 30.x) | Comando `obs`; `dotfiles update obs` |
-| **Candle** | Última estable | `.deb` oficial de GitHub (SHA256 verificado) | Controlador GRBL/CNC con visor de G-code, en `/opt/candle`; `dotfiles hw` → 8 |
+| **Candle** | Última estable | Se compila el tag oficial (el `.deb` de GitHub exige glibc 2.43 y no arranca en Debian 13) con las dependencias Qt5 del CI del proyecto | `/opt/dotfiles`, comando `candle`; `dotfiles hw` → 8 |
 | **Godot (Mono)** | Última estable | Zip oficial de GitHub (SHA256 verificado) | GDScript y C#; `dotfiles update godot` migra una instalación estándar a Mono |
 | **Blender** | Última estable | Tarball de blender.org (SHA256 verificado) | Debian ofrece una versión mayor atrás |
 | **Krita** | Última estable | AppImage de download.kde.org | KDE solo publica firma GPG, no SHA256 |

@@ -356,7 +356,12 @@ update_obs() {
 
 update_candle() {
     local CUR LATEST
-    CUR=$(dpkg-query -W -f='${Version}' candle 2>/dev/null) || return 0
+    if dpkg -s candle &>/dev/null; then       # .deb de GitHub (no arranca en Debian 13): se reemplaza
+        section "Candle"
+        run_installer hardware-tools.sh install_candle || FAILED+=("Candle")
+        return
+    fi
+    CUR=$(opt_installed candle 's/^candle-//')
     [ -n "$CUR" ] || return 0
     section "Candle"
     LATEST=$(latest_github_release Denvi/Candle | sed 's/^v//')

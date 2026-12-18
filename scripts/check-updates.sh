@@ -106,11 +106,14 @@ check_obs() {
     compare "OBS Studio" "$CUR" "$(latest_flathub com.obsproject.Studio)"
 }
 
+latest_candle() { latest_github_release Denvi/Candle | sed 's/^v//'; }
 check_candle() {
-    local CUR
-    CUR=$(dpkg-query -W -f='${Version}' candle 2>/dev/null) || return 0
-    [ -n "$CUR" ] || return 0
-    compare Candle "$CUR" "$(latest_github_release Denvi/Candle | sed 's/^v//')"
+    local LATEST DEB
+    LATEST=$(latest_github_release Denvi/Candle | sed 's/^v//')
+    DEB=$(dpkg-query -W -f='${Version}' candle 2>/dev/null)
+    # El .deb oficial no arranca en Debian 13 (glibc): se debe reemplazar por la versión compilada
+    if [ -n "$DEB" ]; then new Candle "$DEB (.deb)" "$LATEST (compilado)"; return; fi
+    check_opt Candle candle 's/^candle-//' latest_candle
 }
 
 check_kicad() {

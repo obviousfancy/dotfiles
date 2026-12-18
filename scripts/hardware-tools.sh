@@ -372,24 +372,48 @@ install_solidcraft() {
 # Instala el .deb de la última release de GitHub (con SHA256 verificado).
 # Es el mismo paquete: apt lo sigue actualizando después. Sirve cuando el
 # repositorio apt todavía no publicó la versión nueva
-# Candle: controlador GRBL (CNC) con visor de G-code. .deb oficial de GitHub con SHA256
+# Candle: controlador GRBL (CNC) con visor de G-code. El .deb oficial 11.11 está compilado con
+# glibc 2.43 (Ubuntu 26.04) y no arranca en Debian 13 (glibc 2.41), así que se compila el tag
+# oficial con las mismas dependencias Qt5 que usa el CI del proyecto (release-linux.yml)
 install_candle() {
-    section "Candle (GRBL)"
-    use_upstream || { warn "Candle: https://github.com/Denvi/Candle/releases"; return 1; }
-    local FILE
-    FILE=$(TMPDIR=/var/tmp download_github_asset Denvi/Candle 'candle-[0-9.]+\.deb$') &&
-    verify_github_asset Denvi/Candle "$FILE" &&
-    sudo apt install -y "$FILE" \
-        || { error "Candle no se instaló (razón arriba)"; return 1; }
-    rm -rf "$(dirname "$FILE")"
-    add_hardware_groups      # el puerto serie del Arduino/GRBL (/dev/ttyUSB*, /dev/ttyACM*) es del grupo dialout
-    # El .deb no crea comando ni acceso directo: lanzador en el PATH y entrada de menú
+    section "Candle (GRBL) — compilado desde el código fuente"
+    use_upstream || { warn "Candle: https://github.com/Denvi/Candle"; return 1; }
+    local VER WORK DEST OLD
+    VER=$(latest_github_release Denvi/Candle | sed 's/^v//')
+    [ -n "$VER" ] || { error "No se pudo consultar la última versión de Candle"; return 1; }
+    DEST="$OPT_DIR/candle-$VER"
+
+    if [ ! -d "$DEST" ]; then
+        # El .deb de GitHub no arranca aquí: si quedó instalado, se quita
+        dpkg -s candle &>/dev/null && { sudo apt remove -y candle || return 1; }
+        sudo apt install -y git cmake build-essential qtbase5-dev libqt5opengl5-dev \
+            libqt5serialport5-dev qtscript5-dev qttools5-dev qttools5-dev-tools \
+            libqt5websockets5-dev qtmultimedia5-dev || return 1
+        WORK=$(mktemp -d -p /var/tmp dotfiles-XXXXXX) || return 1
+        log "Descargando el código de Candle v$VER (HTTPS; el proyecto no publica hash del código)..."
+        git clone -q --depth 1 --branch "v$VER" https://github.com/Denvi/Candle.git "$WORK/src" &&
+        cmake -S "$WORK/src" -B "$WORK/build" -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$WORK/out" >/dev/null &&
+        log "Compilando (unos minutos)..." &&
+        cmake --build "$WORK/build" --parallel "$(nproc)" &&
+        cmake --install "$WORK/build" >/dev/null \
+            || { error "Candle no compiló (razón arriba)"; rm -rf "$WORK"; return 1; }
+        [ -x "$WORK/out/candle" ] || { error "La compilación no produjo el ejecutable"; rm -rf "$WORK"; return 1; }
+        chmod 755 "$WORK/out" &&
+        sudo mkdir -p "$OPT_DIR" && sudo mv "$WORK/out" "$DEST" &&
+        sudo chown -R root:root "$DEST" && sudo chmod -R a+rX "$DEST" \
+            || { error "No se pudo instalar Candle en $OPT_DIR"; return 1; }
+        rm -rf "$WORK"
+    fi
     sudo rm -f "$BIN_DIR/candle" &&
-    printf '#!/bin/bash\nexec "/opt/candle/candle" "$@"\n' | sudo tee "$BIN_DIR/candle" >/dev/null &&
+    printf '#!/bin/bash\nexec "%s/candle" "$@"\n' "$DEST" | sudo tee "$BIN_DIR/candle" >/dev/null &&
     sudo chmod 755 "$BIN_DIR/candle" || return 1
-    write_desktop candle "Candle" "Development;Engineering;" \
-        "$(find /opt/candle -maxdepth 2 \( -iname '*.png' -o -iname '*.svg' \) ! -path '*/help/*' 2>/dev/null | head -1)"
-    success "Candle $(dpkg-query -W -f='${Version}' candle) instalado (comando: candle)"
+    for OLD in "$OPT_DIR"/candle-*; do
+        if [ -e "$OLD" ] && [ "$OLD" != "$DEST" ]; then sudo rm -rf "$OLD"; fi
+    done
+    add_hardware_groups      # el puerto serie del Arduino/GRBL (/dev/ttyUSB*, /dev/ttyACM*) es del grupo dialout
+    write_desktop candle "Candle" "Development;Engineering;" "" "candle"
+    success "Candle $VER compilado e instalado (comando: candle)"
 }
 
 install_solidcraft_github() {
